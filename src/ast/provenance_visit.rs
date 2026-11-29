@@ -12,8 +12,8 @@ use super::visit::{
     walk_flow_payload_clause, walk_import_target, walk_in_out_decl, walk_interface_end,
     walk_interface_part, walk_kerml_binding_end_pair, walk_kerml_binding_member,
     walk_metadata_annotation, walk_metadata_body_usage, walk_metadata_keyword_usage,
-    walk_occurrence_usage_prefix, walk_satisfy_requirement_usage, walk_succession_usage,
-    walk_usage_extension_keyword, Visitor,
+    walk_occurrence_usage_prefix, walk_satisfy_requirement_usage, walk_single_target_subsetting,
+    walk_succession_usage, walk_usage_extension_keyword, Visitor,
 };
 use super::*;
 
@@ -285,6 +285,27 @@ impl Visitor for ProvenanceValidator<'_> {
             }
         }
         walk_feature_specialization(self, node);
+    }
+
+    fn visit_single_target_subsetting(&mut self, node: &Node<SingleTargetSubsetting>) {
+        if self.error.is_some() {
+            return;
+        }
+        if node.span.len == 0 || !self.document.source.validates_span(&node.span) {
+            self.check(Err(
+                "reference or cross subsetting requires a nonempty valid source span".to_owned(),
+            ));
+            return;
+        }
+        self.check(self.owned(&node.span, "reference or cross subsetting"));
+        if let Some(target) = self.document.qualified_reference(node.value.target) {
+            self.check(sigil_within(
+                &target.metadata.span,
+                &node.span,
+                "reference or cross subsetting target",
+            ));
+        }
+        walk_single_target_subsetting(self, node);
     }
 
     fn visit_flow_payload_clause(&mut self, node: &Node<FlowPayloadClause>) {
