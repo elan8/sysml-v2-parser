@@ -4,7 +4,8 @@ use crate::ast::{
     ExposeMember, FilterMember, ImportTarget, Membership, Node, ParseErrorNode, RenderingDef,
     RenderingDefBody, RenderingDefBodyElement, RenderingUsage, RenderingUsageBody,
     RenderingUsageBodyElement, ViewBody, ViewBodyElement, ViewDef, ViewDefBody, ViewDefBodyElement,
-    ViewRenderingForm, ViewRenderingUsage, ViewUsage, ViewpointDef, ViewpointUsage,
+    ViewDefinitionBodyMember, ViewRenderingForm, ViewRenderingUsage, ViewSourceSuccession,
+    ViewUsage, ViewpointDef, ViewpointUsage,
 };
 use crate::parser::definition_header::parse_feature_usage_header;
 use crate::parser::definition_prefix::{parse_definition_prefix, DefinitionPrefixOptions};
@@ -21,6 +22,93 @@ use nom::bytes::complete::tag;
 use nom::combinator::{map, opt};
 use nom::sequence::preceded;
 use nom::{IResult, Parser};
+
+use crate::parser::grammar_scope::{
+    GrammarOrigin, GrammarStarter, PackageProduction, PACKAGE_BODY_GRAMMAR,
+};
+
+const VIEW_ROLE_STARTERS: &[&[u8]] = &[b"then", b"variant", b"@"];
+const VIEW_SHARED_STARTER_COUNT: usize = view_shared_starter_count();
+const VIEW_DEFINITION_STARTERS: &[&[u8]] = &view_membership_starters::<
+    { VIEW_DEF_BODY_STARTERS.len() + VIEW_SHARED_STARTER_COUNT + VIEW_ROLE_STARTERS.len() },
+>(VIEW_DEF_BODY_STARTERS);
+const VIEW_USAGE_STARTERS: &[&[u8]] = &view_membership_starters::<
+    { VIEW_BODY_STARTERS.len() + VIEW_SHARED_STARTER_COUNT + VIEW_ROLE_STARTERS.len() },
+>(VIEW_BODY_STARTERS);
+
+const fn is_view_shared_starter(starter: &GrammarStarter) -> bool {
+    matches!(starter.origin, GrammarOrigin::Spec)
+        || matches!(starter.production, PackageProduction::LibraryPackage)
+}
+
+const fn view_shared_starter_count() -> usize {
+    let mut count = 0;
+    let mut index = 0;
+    while index < PACKAGE_BODY_GRAMMAR.len() {
+        if is_view_shared_starter(&PACKAGE_BODY_GRAMMAR[index]) {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
+
+const fn view_membership_starters<const N: usize>(
+    specific: &[&'static [u8]],
+) -> [&'static [u8]; N] {
+    let mut result: [&[u8]; N] = [b""; N];
+    let mut index = 0;
+    while index < specific.len() {
+        result[index] = specific[index];
+        index += 1;
+    }
+    let mut candidate = 0;
+    while candidate < PACKAGE_BODY_GRAMMAR.len() {
+        let member = &PACKAGE_BODY_GRAMMAR[candidate];
+        if is_view_shared_starter(member) {
+            result[index] = member.keyword;
+            index += 1;
+        }
+        candidate += 1;
+    }
+    let mut role = 0;
+    while role < VIEW_ROLE_STARTERS.len() {
+        result[index + role] = VIEW_ROLE_STARTERS[role];
+        role += 1;
+    }
+    result
+}
+
+/// Package members and view bodies admit the same SysML definition and usage element
+/// productions. The view owns its special forms, and the wrapper rejects non-shared alternatives.
+fn view_definition_member(input: Input<'_>) -> IResult<Input<'_>, ViewDefinitionBodyMember> {
+    crate::parser::span::reference_transaction(input, |input| {
+        let (rest, member) = crate::parser::package::package_body_element(input)?;
+        match ViewDefinitionBodyMember::from_namespace_member(member) {
+            Some(member) => Ok((rest, member)),
+            None => Err(nom::Err::Error(nom::error::Error::new(
+                input,
+                nom::error::ErrorKind::Tag,
+            ))),
+        }
+    })
+}
+
+fn view_source_succession(input: Input<'_>) -> IResult<Input<'_>, ViewSourceSuccession> {
+    let start = input;
+    let (input, then_span) = crate::parser::occurrence_prefix::keyword_token(input, b"then")?;
+    crate::parser::span::reference_transaction(input, |input| {
+        let (input, multiplicity) = opt(crate::parser::usage::multiplicity_node).parse(input)?;
+        let (input, usage) = crate::parser::package::package_body_element(input)?;
+        match ViewSourceSuccession::new(then_span, multiplicity, usage) {
+            Some(succession) => Ok((input, succession)),
+            None => Err(nom::Err::Error(nom::error::Error::new(
+                start,
+                nom::error::ErrorKind::Tag,
+            ))),
+        }
+    })
+}
 
 fn view_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<ViewDefBodyElement>> {
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_definition(input) {
@@ -76,6 +164,7 @@ fn view_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<ViewDefBod
             crate::parser::body::annotating_member,
             ViewDefBodyElement::Annotating,
         ),
+        map(view_source_succession, ViewDefBodyElement::SourceSuccession),
         map(crate::parser::part::part_usage, |part| {
             ViewDefBodyElement::PartUsage(Box::new(part))
         }),
@@ -112,9 +201,16 @@ fn view_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<ViewDefBod
         map(crate::parser::requirement::satisfy, |n| {
             ViewDefBodyElement::Satisfy(Box::new(n))
         }),
+        map(crate::parser::part::variant_usage, |usage| {
+            ViewDefBodyElement::VariantUsage(Box::new(usage))
+        }),
         map(crate::parser::attribute::default_reference_usage, |usage| {
             ViewDefBodyElement::DefaultReferenceUsage(Box::new(usage))
         }),
+        map(
+            view_definition_member,
+            ViewDefBodyElement::SharedDefinitionBodyItem,
+        ),
     ))
     .parse(input)?;
     Ok((input, node_from_to(start, input, elem)))
@@ -264,7 +360,7 @@ fn view_def_body_recovery(start: Input<'_>, end: Input<'_>) -> Node<ViewDefBodyE
     let recovery = build_recovery_error_node_from_span(
         start,
         end,
-        VIEW_DEF_BODY_STARTERS,
+        VIEW_DEFINITION_STARTERS,
         "view definition body",
         "recovered_view_def_body_element",
     );
@@ -286,7 +382,7 @@ fn view_def_body(input: Input<'_>) -> IResult<Input<'_>, ViewDefBody> {
     }
     let (input, members) = crate::parser::body::parse_structured_brace_members(
         input,
-        VIEW_DEF_BODY_STARTERS,
+        VIEW_DEFINITION_STARTERS,
         "view definition body",
         "recovered_view_def_body_element",
         view_def_body_element,
@@ -502,6 +598,7 @@ fn view_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<ViewBodyElemen
             crate::parser::body::annotating_member,
             ViewBodyElement::Annotating,
         ),
+        map(view_source_succession, ViewBodyElement::SourceSuccession),
         map(crate::parser::part::part_usage, |part| {
             ViewBodyElement::PartUsage(Box::new(part))
         }),
@@ -512,15 +609,23 @@ fn view_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<ViewBodyElemen
         map(rendering_usage, ViewBodyElement::RenderingUsage),
         map(view_rendering_usage, ViewBodyElement::ViewRendering),
         map(expose_member, ViewBodyElement::Expose),
+        map(viewpoint_usage, ViewBodyElement::ViewpointUsage),
         map(view_usage, ViewBodyElement::ViewUsage),
         // `ViewBodyItem -> DefinitionBodyItem -> ... -> SatisfyRequirementUsage`: one satisfy
         // production, dispatched here through the same parser every other body scope uses.
         map(crate::parser::requirement::satisfy, |n| {
             ViewBodyElement::Satisfy(Box::new(n))
         }),
+        map(crate::parser::part::variant_usage, |usage| {
+            ViewBodyElement::VariantUsage(Box::new(usage))
+        }),
         map(crate::parser::attribute::default_reference_usage, |usage| {
             ViewBodyElement::DefaultReferenceUsage(Box::new(usage))
         }),
+        map(
+            view_definition_member,
+            ViewBodyElement::SharedDefinitionBodyItem,
+        ),
     ))
     .parse(input)?;
     Ok((input, node_from_to(start, input, elem)))
@@ -571,7 +676,7 @@ fn view_body_recovery(start: Input<'_>, end: Input<'_>) -> Node<ViewBodyElement>
     let recovery = build_recovery_error_node_from_span(
         start,
         end,
-        VIEW_BODY_STARTERS,
+        VIEW_USAGE_STARTERS,
         "view body",
         "recovered_view_body_element",
     );
@@ -593,7 +698,7 @@ fn view_body(input: Input<'_>) -> IResult<Input<'_>, ViewBody> {
     }
     let (input, members) = crate::parser::body::parse_structured_brace_members_with_skip(
         input,
-        VIEW_BODY_STARTERS,
+        VIEW_USAGE_STARTERS,
         "view body",
         "recovered_view_body_element",
         view_body_element,

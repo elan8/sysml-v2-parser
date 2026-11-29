@@ -426,6 +426,9 @@ pub type ViewDefBody = Body<ViewDefBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ViewDefBodyElement {
+    SourceSuccession(ViewSourceSuccession),
+    SharedDefinitionBodyItem(ViewDefinitionBodyMember),
+    VariantUsage(Box<Node<crate::ast::VariantUsage>>),
     /// AttributeUsage admitted through DefinitionBodyItem (SysML 8.2.2.26).
     AttributeUsage(Node<crate::ast::AttributeUsage>),
     PartUsage(Box<Node<crate::ast::PartUsage>>),
@@ -468,6 +471,176 @@ pub enum ViewDefBodyElement {
     /// `satisfy requirement X by Y;`, e.g. `satisfy requirement viewpointConformance by
     /// this;` (`Views.sysml`). The same `SatisfyRequirementUsage` node part bodies already accept.
     Satisfy(Box<Node<crate::ast::SatisfyRequirementUsage>>),
+}
+
+/// A SysML member shared by package namespaces and view definition bodies. The enclosing
+/// view owns its specialized members and recovery, so only the remaining shared alternatives
+/// can be wrapped here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct ViewDefinitionBodyMember {
+    pub(crate) member: Box<Node<crate::ast::PackageBodyElement>>,
+}
+
+impl ViewDefinitionBodyMember {
+    pub fn member(&self) -> &Node<crate::ast::PackageBodyElement> {
+        &self.member
+    }
+
+    pub(crate) fn from_namespace_member(
+        member: Box<Node<crate::ast::PackageBodyElement>>,
+    ) -> Option<Self> {
+        match view_member_membership(&member.value) {
+            ViewMemberMembership::SharedOccurrenceUsage
+            | ViewMemberMembership::SharedDefinitionOrNonOccurrenceUsage => Some(Self { member }),
+            ViewMemberMembership::DirectOccurrenceUsage
+            | ViewMemberMembership::DirectDefinitionOrNonOccurrenceUsage
+            | ViewMemberMembership::OutsideScope => None,
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for ViewDefinitionBodyMember {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let member =
+            <Box<Node<crate::ast::PackageBodyElement>> as serde::Deserialize>::deserialize(
+                deserializer,
+            )?;
+        Self::from_namespace_member(member).ok_or_else(|| {
+            serde::de::Error::custom("member is not a shared view definition-body alternative")
+        })
+    }
+}
+
+/// A source succession followed by the occurrence usage it introduces in a view body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ViewSourceSuccession {
+    pub then_span: crate::ast::Span,
+    pub source_multiplicity: Option<Node<crate::ast::Multiplicity>>,
+    pub(crate) usage: Box<Node<crate::ast::PackageBodyElement>>,
+}
+
+impl ViewSourceSuccession {
+    pub fn usage(&self) -> &Node<crate::ast::PackageBodyElement> {
+        &self.usage
+    }
+
+    pub(crate) fn new(
+        then_span: crate::ast::Span,
+        source_multiplicity: Option<Node<crate::ast::Multiplicity>>,
+        usage: Box<Node<crate::ast::PackageBodyElement>>,
+    ) -> Option<Self> {
+        if !is_view_occurrence_usage(&usage.value) {
+            return None;
+        }
+        Some(Self {
+            then_span,
+            source_multiplicity,
+            usage,
+        })
+    }
+}
+
+pub(crate) fn is_view_occurrence_usage(member: &crate::ast::PackageBodyElement) -> bool {
+    match view_member_membership(member) {
+        ViewMemberMembership::SharedOccurrenceUsage
+        | ViewMemberMembership::DirectOccurrenceUsage => true,
+        ViewMemberMembership::SharedDefinitionOrNonOccurrenceUsage
+        | ViewMemberMembership::DirectDefinitionOrNonOccurrenceUsage
+        | ViewMemberMembership::OutsideScope => false,
+    }
+}
+
+enum ViewMemberMembership {
+    SharedOccurrenceUsage,
+    SharedDefinitionOrNonOccurrenceUsage,
+    DirectOccurrenceUsage,
+    DirectDefinitionOrNonOccurrenceUsage,
+    OutsideScope,
+}
+
+fn view_member_membership(member: &crate::ast::PackageBodyElement) -> ViewMemberMembership {
+    use crate::ast::PackageBodyElement::*;
+    match member {
+        ActionUsage(_)
+        | RequirementUsage(_)
+        | StateUsage(_)
+        | ConstraintUsage(_)
+        | CalcUsage(_)
+        | OccurrenceUsage(_)
+        | AllocationUsage(_)
+        | FlowUsage(_)
+        | ConcernUsage(_)
+        | CaseUsage(_)
+        | AnalysisCaseUsage(_)
+        | VerificationCaseUsage(_)
+        | UseCaseUsage(_)
+        | PortUsage(_)
+        | ConnectionUsage(_)
+        | InterfaceUsage(_)
+        | Connect(_)
+        | AssertConstraint(_)
+        | PerformUsage(_)
+        | ExhibitState(_)
+        | IncludeUseCase(_) => ViewMemberMembership::SharedOccurrenceUsage,
+        Package(_)
+        | LibraryPackage(_)
+        | Import(_)
+        | PartDef(_)
+        | PortDef(_)
+        | InterfaceDef(_)
+        | AttributeDef(_)
+        | ActionDef(_)
+        | RequirementDef(_)
+        | UseCaseDef(_)
+        | StateDef(_)
+        | ItemDef(_)
+        | IndividualDef(_)
+        | ConstraintDef(_)
+        | CalcDef(_)
+        | ViewDef(_)
+        | ViewpointDef(_)
+        | RenderingDef(_)
+        | ConnectionDef(_)
+        | MetadataDef(_)
+        | MetadataUsage(_)
+        | EnumDef(_)
+        | OccurrenceDef(_)
+        | Dependency(_)
+        | AllocationDef(_)
+        | FlowDef(_)
+        | CaseDef(_)
+        | AnalysisCaseDef(_)
+        | VerificationCaseDef(_)
+        | EnumerationUsage(_)
+        | BindingConnectorUsage(_)
+        | Succession(_) => ViewMemberMembership::SharedDefinitionOrNonOccurrenceUsage,
+        PartUsage(_) | Satisfy(_) | ViewUsage(_) | ViewpointUsage(_) | RenderingUsage(_)
+        | ItemUsage(_) => ViewMemberMembership::DirectOccurrenceUsage,
+        Annotating(_)
+        | AliasDef(_)
+        | AttributeUsage(_)
+        | Ref(_)
+        | MetadataKeywordUsage(_)
+        | DefaultReferenceUsage(_)
+        | ExtendedDefinition(_)
+        | ExtendedUsage(_) => ViewMemberMembership::DirectDefinitionOrNonOccurrenceUsage,
+        Error(_)
+        | Unsupported(_)
+        | Filter(_)
+        | Actor(_)
+        | Expose(_)
+        | KermlClassifier(_)
+        | KermlInvariant(_)
+        | KermlSuccession(_)
+        | KermlConnector(_)
+        | KermlRelationship(_)
+        | KermlFeature(_)
+        | KermlBareDeclaration(_) => ViewMemberMembership::OutsideScope,
+    }
 }
 
 /// View rendering usage owned by a `ViewRenderingMembership`.
@@ -637,6 +810,10 @@ pub type ViewBody = Body<ViewBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ViewBodyElement {
+    SourceSuccession(ViewSourceSuccession),
+    SharedDefinitionBodyItem(ViewDefinitionBodyMember),
+    VariantUsage(Box<Node<crate::ast::VariantUsage>>),
+    ViewpointUsage(Node<ViewpointUsage>),
     /// AttributeUsage admitted through DefinitionBodyItem (SysML 8.2.2.26).
     AttributeUsage(Node<crate::ast::AttributeUsage>),
     PartUsage(Box<Node<crate::ast::PartUsage>>),

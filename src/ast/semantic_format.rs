@@ -1166,6 +1166,21 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_default_reference_usage(&member.value)?;
                         }
+                        ViewBodyElement::SharedDefinitionBodyItem(member) => {
+                            self.write_package_element(member.member(), &mut first)?;
+                        }
+                        ViewBodyElement::SourceSuccession(succession) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_view_source_succession(succession)?;
+                        }
+                        ViewBodyElement::VariantUsage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_variant_usage(&member.value)?;
+                        }
+                        ViewBodyElement::ViewpointUsage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_viewpoint_usage(&member.value)?;
+                        }
                         ViewBodyElement::Annotating(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_annotating_member(member)?;
@@ -6545,6 +6560,18 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_char(')')
     }
 
+    fn write_view_source_succession(
+        &mut self,
+        succession: &super::ViewSourceSuccession,
+    ) -> io::Result<()> {
+        self.writer.write_str("(source-succession (multiplicity ")?;
+        self.write_multiplicity_clause(succession.source_multiplicity.as_ref())?;
+        self.writer.write_str(") ")?;
+        let mut first = true;
+        self.write_package_element(succession.usage(), &mut first)?;
+        self.writer.write_char(')')
+    }
+
     fn write_viewpoint_usage(&mut self, usage: &super::ViewpointUsage) -> io::Result<()> {
         self.write_typed_usage_head(
             "viewpoint-usage",
@@ -6787,6 +6814,17 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         super::ViewDefBodyElement::DefaultReferenceUsage(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_default_reference_usage(&member.value)?;
+                        }
+                        super::ViewDefBodyElement::SharedDefinitionBodyItem(member) => {
+                            self.write_package_element(member.member(), &mut first)?;
+                        }
+                        super::ViewDefBodyElement::SourceSuccession(succession) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_view_source_succession(succession)?;
+                        }
+                        super::ViewDefBodyElement::VariantUsage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_variant_usage(&member.value)?;
                         }
                         super::ViewDefBodyElement::Annotating(member) => {
                             self.write_item_prefix(&mut first)?;
