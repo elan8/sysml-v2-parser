@@ -119,6 +119,12 @@ fn emit_requirement_body_element(
             super::structure::emit_extended_usage(w, path, &member.value)
         }
         RequirementDefBodyElement::Error(error) => w.push_recovery_span(path, &error.span),
+        RequirementDefBodyElement::Package(member) => {
+            super::root::emit_package(w, path, &member.value)
+        }
+        RequirementDefBodyElement::LibraryPackage(member) => {
+            super::root::emit_library_package(w, path, &member.value)
+        }
         RequirementDefBodyElement::Annotating(member) => {
             super::root::emit_annotating_member(w, path, member)
         }

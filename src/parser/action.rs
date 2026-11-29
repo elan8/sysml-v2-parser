@@ -36,6 +36,9 @@ use nom::IResult;
 use nom::Parser;
 
 const ACTION_BODY_STARTERS: &[&[u8]] = &[
+    b"package",
+    b"library",
+    b"standard",
     b"case",
     b"analysis",
     b"verification",
@@ -295,6 +298,8 @@ fn first_merge_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<FirstMe
         | ActionDefBodyElement::ActionDef(_)
         | ActionDefBodyElement::Error(_)
         | ActionDefBodyElement::Import(_)
+        | ActionDefBodyElement::Package(_)
+        | ActionDefBodyElement::LibraryPackage(_)
         | ActionDefBodyElement::InOutDecl(_)
         | ActionDefBodyElement::Annotating(_)
         | ActionDefBodyElement::MetadataKeywordUsage(_)
@@ -857,6 +862,13 @@ fn control_node_action_usage(input: Input<'_>) -> IResult<Input<'_>, Node<Action
 pub(crate) fn action_def_body_element(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<crate::ast::ActionDefBodyElement>> {
+    if let Ok(member) = crate::parser::package::definition_package_member(
+        input,
+        ActionDefBodyElement::Package,
+        ActionDefBodyElement::LibraryPackage,
+    ) {
+        return Ok(member);
+    }
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_definition(input) {
         return Ok((
             next,
@@ -2066,6 +2078,13 @@ fn action_usage_body_brace(input: Input<'_>) -> IResult<Input<'_>, ActionUsageBo
 pub(crate) fn action_usage_body_element(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<ActionUsageBodyElement>> {
+    if let Ok(member) = crate::parser::package::definition_package_member(
+        input,
+        ActionUsageBodyElement::Package,
+        ActionUsageBodyElement::LibraryPackage,
+    ) {
+        return Ok(member);
+    }
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_definition(input) {
         return Ok((
             next,

@@ -805,6 +805,8 @@ impl PartialEq for MetadataKeywordUsage {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum PartUsageBodyElement {
+    Package(Box<Node<crate::ast::Package>>),
+    LibraryPackage(Box<Node<crate::ast::LibraryPackage>>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
 
     Error(Node<ParseErrorNode>),
@@ -2073,6 +2075,8 @@ pub struct AssertConstraintMember {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[allow(clippy::large_enum_variant)]
 pub enum OccurrenceBodyElement {
+    Package(Box<Node<crate::ast::Package>>),
+    LibraryPackage(Box<Node<crate::ast::LibraryPackage>>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 

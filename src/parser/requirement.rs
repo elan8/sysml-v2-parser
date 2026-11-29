@@ -164,6 +164,13 @@ fn requirement_body_recovery_element(
 fn requirement_def_body_element(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<RequirementDefBodyElement>> {
+    if let Ok(member) = crate::parser::package::definition_package_member(
+        input,
+        RequirementDefBodyElement::Package,
+        RequirementDefBodyElement::LibraryPackage,
+    ) {
+        return Ok(member);
+    }
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_definition(input) {
         return Ok((
             next,

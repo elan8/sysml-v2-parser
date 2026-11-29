@@ -52,6 +52,8 @@ pub type RequirementDefBody = Body<RequirementDefBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum RequirementDefBodyElement {
+    Package(Box<Node<crate::ast::Package>>),
+    LibraryPackage(Box<Node<crate::ast::LibraryPackage>>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 

@@ -33,6 +33,11 @@ use nom::IResult;
 use nom::Parser;
 
 pub(crate) const OCCURRENCE_BODY_STARTERS: &[&[u8]] = &[
+    b"package",
+    b"library",
+    b"standard",
+    b"protected",
+    b"public",
     b"allocate",
     b"bind",
     b"doc",
@@ -453,6 +458,13 @@ fn occurrence_usage_body_brace_inner(input: Input<'_>) -> IResult<Input<'_>, Occ
 pub(crate) fn occurrence_body_element(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<OccurrenceBodyElement>> {
+    if let Ok(member) = crate::parser::package::definition_package_member(
+        input,
+        OccurrenceBodyElement::Package,
+        OccurrenceBodyElement::LibraryPackage,
+    ) {
+        return Ok(member);
+    }
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_definition(input) {
         return Ok((
             next,

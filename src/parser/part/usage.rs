@@ -1530,6 +1530,13 @@ fn variant_usage_inner(input: Input<'_>) -> IResult<Input<'_>, Node<VariantUsage
 }
 
 fn part_usage_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<PartUsageBodyElement>> {
+    if let Ok(member) = crate::parser::package::definition_package_member(
+        input,
+        PartUsageBodyElement::Package,
+        PartUsageBodyElement::LibraryPackage,
+    ) {
+        return Ok(member);
+    }
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_definition(input) {
         return Ok((
             next,
