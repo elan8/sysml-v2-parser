@@ -240,17 +240,7 @@ fn emit_body_expression_bare(
                 emit_expression(w, &value.value)?;
             }
         }
-        for relationship in [
-            declaration.redefines.as_ref(),
-            declaration.references.as_ref(),
-            declaration.crosses.as_ref(),
-            declaration.intersects.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            super::structure::emit_subsetting_clause(w, &relationship.value)?;
-        }
+        super::structure::emit_usage_declaration_relationships(w, declaration)?;
         match &parameter.value.terminator {
             crate::ast::CollectionOperatorParameterTerminator::Semicolon { .. } => {
                 w.push_char(';');

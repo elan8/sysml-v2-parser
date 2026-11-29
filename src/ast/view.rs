@@ -66,7 +66,7 @@ pub struct ConstraintUsage {
     /// `ConnectionUsageMember::redefines`.
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// Authored reference subsetting (`::>` or `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     pub body: ConstraintDefBody,
     pub membership: Membership,
 }
@@ -206,7 +206,7 @@ pub struct CalcUsage {
     pub redefines: Option<Vec<QualifiedReferenceId>>,
     /// `= expr` / `:= expr` binding (`in calc scenario = cityScenario;`, validation `10c`).
     /// Authored reference subsetting (`::>` or `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     pub value: Option<Node<crate::ast::FeatureValue>>,
     pub body: CalcDefBody,
     pub membership: Membership,
@@ -610,9 +610,9 @@ pub struct ViewUsage {
     /// Subsets targets, e.g. `baseView` in `view v :> baseView { ... }`.
     pub subsets: Option<Node<SubsettingRelationship>>,
     /// `References` targets (`::>` / `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// `Crosses` targets (`=>` / `crosses`).
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Redefines targets, e.g. `columnView` in `view :>> columnView[1] { ... }`.
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// Multiplicity, written before or after the specializations, e.g. `[0..*]` in `view
@@ -729,7 +729,7 @@ pub struct RenderingUsage {
     /// (Systems Library `Views.sysml`).
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// Authored reference subsetting.
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Optional value clause (BNF `ValuePart`), e.g. `= columnView.viewRendering`.
     pub value: Option<Node<FeatureValue>>,
     pub body: RenderingUsageBody,

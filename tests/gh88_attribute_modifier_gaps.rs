@@ -57,7 +57,7 @@ fn gh88_1_reference_subsetting_operator_stands_in_for_name() {
     });
     let attr = attr.expect("expected an AttributeUsage element");
     assert!(attr.name.is_none());
-    assert!(attr.references.is_some());
+    assert_eq!(attr.references.len(), 1);
 }
 
 /// Real usage: `Simple Tests/PartTest.sysml:8-9`:

@@ -171,17 +171,7 @@ pub(crate) fn emit_usage_declaration(
             emit_expression(w, &value.value)?;
         }
     }
-    for relationship in [
-        declaration.redefines.as_ref(),
-        declaration.references.as_ref(),
-        declaration.crosses.as_ref(),
-        declaration.intersects.as_ref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        emit_subsetting_clause(w, &relationship.value)?;
-    }
+    super::structure::emit_usage_declaration_relationships(w, declaration)?;
     Ok(())
 }
 
@@ -235,17 +225,7 @@ fn emit_for_variable_declaration(
             emit_expression(w, &value.value)?;
         }
     }
-    for relationship in [
-        declaration.redefines.as_ref(),
-        declaration.references.as_ref(),
-        declaration.crosses.as_ref(),
-        declaration.intersects.as_ref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        emit_subsetting_clause(w, &relationship.value)?;
-    }
+    super::structure::emit_usage_declaration_relationships(w, declaration)?;
     Ok(())
 }
 
@@ -340,9 +320,11 @@ pub(crate) fn emit_action_usage(
     if let Some(redefines) = &usage.redefines {
         emit_subsetting_clause(w, &redefines.value)?;
     }
-    if let Some(references) = &usage.references {
-        emit_subsetting_clause(w, &references.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
     if let Some(value) = &usage.value {
         super::expr::emit_feature_value(w, value)?;
     }
@@ -1008,9 +990,11 @@ pub(crate) fn emit_state_usage(
     if let Some(redefines) = &usage.redefines {
         emit_subsetting_clause(w, &redefines.value)?;
     }
-    if let Some(references) = &usage.references {
-        emit_subsetting_clause(w, &references.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
     emit_state_def_body(w, path, &usage.body)
 }
 
@@ -1243,7 +1227,7 @@ pub(crate) fn emit_allocation_usage(
         && usage.typing.is_none()
         && usage.subsets.is_none()
         && usage.redefines.is_none()
-        && usage.references.is_none()
+        && usage.references.is_empty()
         && (usage.source.is_some() || usage.target.is_some());
     if shorthand {
         w.push_str("allocate ");
@@ -1266,9 +1250,11 @@ pub(crate) fn emit_allocation_usage(
     if let Some(typing) = &usage.typing {
         super::structure::emit_typing_clause(w, &typing.value)?;
     }
-    if let Some(references) = &usage.references {
-        super::structure::emit_subsetting_clause(w, &references.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
     if let (Some(source), Some(target)) = (&usage.source, &usage.target) {
         w.push_str(" allocate ");
         super::view::emit_kerml_connector_end(w, path, &source.value)?;
@@ -1414,17 +1400,7 @@ pub(crate) fn emit_flow_usage(
                     emit_expression(w, &value.value)?;
                 }
             }
-            for relationship in [
-                declaration.redefines.as_ref(),
-                declaration.references.as_ref(),
-                declaration.crosses.as_ref(),
-                declaration.intersects.as_ref(),
-            ]
-            .into_iter()
-            .flatten()
-            {
-                emit_subsetting_clause(w, &relationship.value)?;
-            }
+            super::structure::emit_usage_declaration_relationships(w, declaration)?;
             if let Some(value) = value {
                 emit_feature_value(w, value)?;
             }
@@ -1677,17 +1653,7 @@ pub(crate) fn emit_guarded_succession(
                 emit_expression(w, &value.value)?;
             }
         }
-        for relationship in [
-            declaration.redefines.as_ref(),
-            declaration.references.as_ref(),
-            declaration.crosses.as_ref(),
-            declaration.intersects.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            emit_subsetting_clause(w, &relationship.value)?;
-        }
+        super::structure::emit_usage_declaration_relationships(w, declaration)?;
         w.push_char(' ');
     }
     w.push_str("first ");
@@ -1889,12 +1855,16 @@ pub(crate) fn emit_occurrence_usage(
     if let Some(redefines) = &usage.redefines {
         emit_subsetting_clause(w, &redefines.value)?;
     }
-    if let Some(references) = &usage.references {
-        emit_subsetting_clause(w, &references.value)?;
-    }
-    if let Some(crosses) = &usage.crosses {
-        emit_subsetting_clause(w, &crosses.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::Crosses,
+        &usage.crosses,
+    )?;
     if let Some(intersects) = &usage.intersects {
         emit_subsetting_clause(w, &intersects.value)?;
     }

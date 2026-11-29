@@ -62,9 +62,11 @@ pub(crate) fn emit_requirement_usage(
     if let Some(subsets) = &usage.subsets {
         emit_subsetting_clause(w, &subsets.value)?;
     }
-    if let Some(references) = &usage.references {
-        emit_subsetting_clause(w, &references.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
     if let Some(value) = &usage.value {
         emit_feature_value(w, value)?;
     }
@@ -147,7 +149,7 @@ fn emit_requirement_body_element(
             // represented only by the redefinition relationship.
             if a.value.redefines.is_some()
                 && a.value.subsets.is_none()
-                && a.value.references.is_none()
+                && a.value.references.is_empty()
                 && a.value.direction.is_none()
                 && !a.value.is_end
                 && a.value.short_name.is_none()
@@ -328,9 +330,11 @@ pub(crate) fn emit_verify_requirement(
             if let Some(subsets) = &usage.subsets {
                 emit_subsetting_clause(w, &subsets.value)?;
             }
-            if let Some(references) = &usage.references {
-                emit_subsetting_clause(w, &references.value)?;
-            }
+            super::structure::emit_single_target_subsettings(
+                w,
+                crate::ast::SubsettingKind::References,
+                &usage.references,
+            )?;
             return emit_requirement_body(w, path, &usage.body);
         }
         w.push_char(';');
@@ -377,12 +381,16 @@ fn emit_subject_decl(w: &mut EmitWriter<'_>, subject: &SubjectDecl) -> Result<()
     if let Some(redefines) = &subject.redefines {
         emit_subsetting_clause(w, &redefines.value)?;
     }
-    if let Some(references) = &subject.references {
-        emit_subsetting_clause(w, &references.value)?;
-    }
-    if let Some(crosses) = &subject.crosses {
-        emit_subsetting_clause(w, &crosses.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &subject.references,
+    )?;
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::Crosses,
+        &subject.crosses,
+    )?;
     if let Some(intersects) = &subject.intersects {
         emit_subsetting_clause(w, &intersects.value)?;
     }
@@ -508,9 +516,11 @@ pub(crate) fn emit_item_usage(
     if let Some(subsets) = &usage.subsets {
         emit_subsetting_clause(w, &subsets.value)?;
     }
-    if let Some(references) = &usage.references {
-        emit_subsetting_clause(w, &references.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
     if let Some(value) = &usage.value {
         emit_feature_value(w, value)?;
     }
@@ -892,9 +902,11 @@ fn emit_use_case_body_element(
             if let Some(subsets) = &req.subsets {
                 emit_subsetting_clause(w, &subsets.value)?;
             }
-            if let Some(references) = &req.references {
-                emit_subsetting_clause(w, &references.value)?;
-            }
+            super::structure::emit_single_target_subsettings(
+                w,
+                crate::ast::SubsettingKind::References,
+                &req.references,
+            )?;
             // `emit_requirement_body` already prefixes `{` with a space; a second space after
             // `objective` / the name made unnamed objectives emit `objective  {`.
             w.trim_trailing_space();
@@ -1064,9 +1076,11 @@ pub(crate) fn emit_enumeration_usage(
     if let Some(mult) = &usage.multiplicity {
         emit_multiplicity(w, &mult.value)?;
     }
-    if let Some(references) = &usage.references {
-        super::structure::emit_subsetting_clause(w, &references.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
     if let Some(value) = &usage.value {
         emit_feature_value(w, value)?;
     }
@@ -1113,17 +1127,22 @@ pub(crate) fn emit_satisfy(
         emit_multiplicity(w, &multiplicity.value)?;
     }
     emit_multiplicity_modifiers(w, &satisfy.multiplicity_modifiers);
-    for clause in [
-        satisfy.subsets.as_ref(),
-        satisfy.references.as_ref(),
-        satisfy.redefines.as_ref(),
-        satisfy.crosses.as_ref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
+    if let Some(clause) = &satisfy.subsets {
         emit_subsetting_clause(w, &clause.value)?;
     }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &satisfy.references,
+    )?;
+    if let Some(clause) = &satisfy.redefines {
+        emit_subsetting_clause(w, &clause.value)?;
+    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::Crosses,
+        &satisfy.crosses,
+    )?;
     if let Some(value) = &satisfy.value {
         emit_feature_value(w, value)?;
     }

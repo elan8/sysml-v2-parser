@@ -369,8 +369,8 @@ pub enum FeatureSpecialization {
         relationship: Node<crate::ast::SubsettingRelationship>,
         value: Option<Node<crate::ast::Expression>>,
     },
-    ReferenceSubsetting(Node<crate::ast::SubsettingRelationship>),
-    CrossSubsetting(Node<crate::ast::SubsettingRelationship>),
+    ReferenceSubsetting(Node<crate::ast::SingleTargetSubsetting>),
+    CrossSubsetting(Node<crate::ast::SingleTargetSubsetting>),
     Redefinition(Node<crate::ast::SubsettingRelationship>),
 }
 

@@ -238,6 +238,7 @@ payloads!(
     SubjectDecl,
     SubjectRef,
     SubsettingRelationship,
+    SingleTargetSubsetting,
     SuccessionUsage,
     TerminateStmt,
     TextualRepresentation,

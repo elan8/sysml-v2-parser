@@ -24,8 +24,8 @@ pub(crate) fn perform_action_declaration(
                     || d.multiplicity_modifiers != Default::default()
                     || d.subsets.is_some()
                     || d.redefines.is_some()
-                    || d.references.is_some()
-                    || d.crosses.is_some()
+                    || !d.references.is_empty()
+                    || !d.crosses.is_empty()
                     || d.intersects.is_some()
             };
             let (input, specialization) = if authored {

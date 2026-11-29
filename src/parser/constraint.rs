@@ -502,7 +502,7 @@ fn calc_usage_inner(input: Input<'_>) -> IResult<Input<'_>, Node<CalcUsage>> {
     // `FeatureSpecializationPart = ... | MultiplicityPart FeatureSpecialization*`: the
     // multiplicity may precede the typing (`calc c[2] : C;`, #181), as on the other usages.
     let (input, leading_references) =
-        opt(crate::parser::usage::reference_subsetting).parse(input)?;
+        nom::multi::many0(crate::parser::usage::reference_subsetting).parse(input)?;
     let (input, leading_multiplicity) = opt(preceded(
         ws_and_notes,
         crate::parser::usage::multiplicity_node,
@@ -538,8 +538,11 @@ fn calc_usage_inner(input: Input<'_>) -> IResult<Input<'_>, Node<CalcUsage>> {
         .parse(input)
         .map(|(input, clause)| (input, clause.map(|(relationship, _value)| relationship)))?;
     let (input, trailing_references) =
-        opt(crate::parser::usage::reference_subsetting).parse(input)?;
-    let references = crate::parser::usage::merge_groups(leading_references, trailing_references);
+        nom::multi::many0(crate::parser::usage::reference_subsetting).parse(input)?;
+    let references = crate::parser::usage::append_single_target_subsettings(
+        leading_references,
+        trailing_references,
+    );
     let (input, value) = opt(preceded(
         ws_and_notes,
         crate::parser::feature_value::feature_value_part,
@@ -1426,8 +1429,8 @@ fn calc_named_binding_inner(
                 typing,
                 subsets: None,
                 redefines,
-                references: None,
-                crosses: None,
+                references: Vec::new(),
+                crosses: Vec::new(),
                 intersects: None,
                 value,
                 multiplicity: leading_multiplicity.or(trailing_multiplicity),

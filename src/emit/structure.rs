@@ -93,11 +93,10 @@ pub(crate) fn emit_part_usage(
             emit_subsetting_clause(w, &redefines.value)?;
         }
     }
-    for relationship in [&usage.references, &usage.crosses, &usage.intersects]
-        .into_iter()
-        .flatten()
-    {
-        emit_subsetting_clause(w, &relationship.value)?;
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::References, &usage.references)?;
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::Crosses, &usage.crosses)?;
+    if let Some(clause) = &usage.intersects {
+        emit_subsetting_clause(w, &clause.value)?;
     }
     if redefines_only {
         if let Some(mult) = &usage.multiplicity {
@@ -203,9 +202,7 @@ pub(crate) fn emit_attribute_usage(
     if let Some(redefines) = &usage.redefines {
         emit_subsetting_clause(w, &redefines.value)?;
     }
-    if let Some(references) = &usage.references {
-        emit_subsetting_clause(w, &references.value)?;
-    }
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::References, &usage.references)?;
     if target_only {
         if let Some(typing) = &usage.typing {
             emit_typing_clause(w, &typing.value)?;
@@ -215,9 +212,7 @@ pub(crate) fn emit_attribute_usage(
         }
         emit_multiplicity_modifiers(w, &usage.multiplicity_modifiers);
     }
-    if let Some(crosses) = &usage.crosses {
-        emit_subsetting_clause(w, &crosses.value)?;
-    }
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::Crosses, &usage.crosses)?;
     if let Some(intersects) = &usage.intersects {
         emit_subsetting_clause(w, &intersects.value)?;
     }
@@ -795,12 +790,8 @@ pub(crate) fn emit_port_usage(
             emit_subsetting_clause(w, &redefines.value)?;
         }
     }
-    if let Some(references) = &usage.references {
-        emit_subsetting_clause(w, &references.value)?;
-    }
-    if let Some(crosses) = &usage.crosses {
-        emit_subsetting_clause(w, &crosses.value)?;
-    }
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::References, &usage.references)?;
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::Crosses, &usage.crosses)?;
     if let Some(intersects) = &usage.intersects {
         emit_subsetting_clause(w, &intersects.value)?;
     }
@@ -1139,9 +1130,7 @@ pub(crate) fn emit_end_decl(
             emit_subsetting_clause(w, &redefines.value)?;
         }
     }
-    if let Some(references) = &end.references {
-        emit_subsetting_clause(w, &references.value)?;
-    }
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::References, &end.references)?;
     if let Some(subsets) = &end.subsets {
         emit_subsetting_clause(w, &subsets.value)?;
     }
@@ -1153,9 +1142,7 @@ pub(crate) fn emit_end_decl(
             emit_subsetting_clause(w, &redefines.value)?;
         }
     }
-    if let Some(crosses) = &end.crosses {
-        emit_subsetting_clause(w, &crosses.value)?;
-    }
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::Crosses, &end.crosses)?;
     w.push_char(';');
     Ok(())
 }
@@ -1228,9 +1215,7 @@ pub(crate) fn emit_interface_usage(
             if let Some(subsets) = subsets {
                 emit_subsetting_clause(w, &subsets.value)?;
             }
-            if let Some(references) = references {
-                emit_subsetting_clause(w, &references.value)?;
-            }
+            emit_single_target_subsettings(w, crate::ast::SubsettingKind::References, references)?;
             if let Some(redefines) = redefines {
                 emit_subsetting_clause(w, &redefines.value)?;
             }
@@ -1290,9 +1275,7 @@ pub(crate) fn emit_interface_usage(
             if let Some(subsets) = subsets {
                 emit_subsetting_clause(w, &subsets.value)?;
             }
-            if let Some(references) = references {
-                emit_subsetting_clause(w, &references.value)?;
-            }
+            emit_single_target_subsettings(w, crate::ast::SubsettingKind::References, references)?;
             if let Some(redefines) = redefines {
                 emit_subsetting_clause(w, &redefines.value)?;
             }
@@ -1300,7 +1283,7 @@ pub(crate) fn emit_interface_usage(
                 && interface_type.is_none()
                 && subsets.is_none()
                 && redefines.is_none()
-                && references.is_none()
+                && references.is_empty()
             {
                 w.push_char(' ');
             }
@@ -1851,9 +1834,51 @@ pub(crate) fn emit_subsetting_clause(
     w: &mut EmitWriter<'_>,
     rel: &SubsettingRelationship,
 ) -> Result<(), EmitError> {
+    emit_subsetting_operator(w, rel.kind, rel.spelling);
+    for (index, target) in rel.target.iter().enumerate() {
+        if index > 0 {
+            w.push_str(", ");
+        }
+        w.push_qualified_reference("subsetting relationship", *target)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn emit_single_target_subsettings(
+    w: &mut EmitWriter<'_>,
+    kind: SubsettingKind,
+    clauses: &[Node<crate::ast::SingleTargetSubsetting>],
+) -> Result<(), EmitError> {
+    for clause in clauses {
+        emit_subsetting_operator(w, kind, clause.value.spelling);
+        w.push_qualified_reference("subsetting relationship", clause.value.target)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn emit_usage_declaration_relationships(
+    w: &mut EmitWriter<'_>,
+    declaration: &crate::ast::UsageDeclaration,
+) -> Result<(), EmitError> {
+    if let Some(clause) = &declaration.redefines {
+        emit_subsetting_clause(w, &clause.value)?;
+    }
+    emit_single_target_subsettings(w, SubsettingKind::References, &declaration.references)?;
+    emit_single_target_subsettings(w, SubsettingKind::Crosses, &declaration.crosses)?;
+    if let Some(clause) = &declaration.intersects {
+        emit_subsetting_clause(w, &clause.value)?;
+    }
+    Ok(())
+}
+
+fn emit_subsetting_operator(
+    w: &mut EmitWriter<'_>,
+    kind: SubsettingKind,
+    spelling: crate::ast::SubsettingSpelling,
+) {
     // Each kind has two interchangeable spellings and the author picked one; writing the operator
     // unconditionally rewrote `feature f crosses a;` into `feature f => a;`.
-    match (rel.kind, rel.spelling) {
+    match (kind, spelling) {
         (SubsettingKind::Subsets, crate::ast::SubsettingSpelling::Operator) => w.push_str(" :> "),
         (SubsettingKind::Subsets, crate::ast::SubsettingSpelling::Keyword) => {
             w.push_str(" subsets ")
@@ -1877,13 +1902,6 @@ pub(crate) fn emit_subsetting_clause(
         // `Intersecting` has only the keyword spelling.
         (SubsettingKind::Intersects, _) => w.push_str(" intersects "),
     }
-    for (index, target) in rel.target.iter().enumerate() {
-        if index > 0 {
-            w.push_str(", ");
-        }
-        w.push_qualified_reference("subsetting relationship", *target)?;
-    }
-    Ok(())
 }
 
 pub(crate) fn emit_multiplicity(
@@ -2048,51 +2066,69 @@ pub(crate) fn emit_default_reference_usage(
     // `stateSpace : CartState :>> other` are different declarations. The clauses are written in
     // authored order, around the multiplicity. A typing sorts first among equal offsets, which
     // keeps the canonical order for an AST built without source spans.
-    let specializations = [
-        &usage.subsets,
-        &usage.redefines,
-        &usage.references,
-        &usage.crosses,
-        &usage.intersects,
-    ];
-    let mut clauses: Vec<(usize, u8)> = usage
-        .typing
-        .as_ref()
-        .map(|typing| (typing.span.offset, 0u8))
-        .into_iter()
-        .chain(
-            specializations
-                .iter()
-                .zip(1u8..)
-                .filter_map(|(clause, rank)| clause.as_ref().map(|c| (c.span.offset, rank))),
-        )
-        .collect();
-    clauses.sort_unstable();
+    enum Clause<'a> {
+        Typing(&'a TypingRelationship),
+        Multiple(&'a SubsettingRelationship),
+        Single(SubsettingKind, &'a crate::ast::SingleTargetSubsetting),
+    }
+    let mut clauses = Vec::new();
+    if let Some(typing) = &usage.typing {
+        clauses.push((typing.span.offset, 0, Clause::Typing(&typing.value)));
+    }
+    for (order, relationship) in [
+        (1, &usage.subsets),
+        (2, &usage.redefines),
+        (5, &usage.intersects),
+    ] {
+        if let Some(relationship) = relationship {
+            clauses.push((
+                relationship.span.offset,
+                order,
+                Clause::Multiple(&relationship.value),
+            ));
+        }
+    }
+    for relationship in &usage.references {
+        clauses.push((
+            relationship.span.offset,
+            3,
+            Clause::Single(SubsettingKind::References, &relationship.value),
+        ));
+    }
+    for relationship in &usage.crosses {
+        clauses.push((
+            relationship.span.offset,
+            4,
+            Clause::Single(SubsettingKind::Crosses, &relationship.value),
+        ));
+    }
+    clauses.sort_by_key(|(offset, order, _)| (*offset, *order));
     let multiplicity_offset = usage.multiplicity.as_ref().map(|m| m.span.offset);
-    let leads_multiplicity = |(offset, rank): (usize, u8)| {
-        multiplicity_offset.is_none_or(|at| offset < at || (rank == 0 && offset == at))
-    };
-    let emit_clause = |w: &mut EmitWriter<'_>, rank: u8| -> Result<(), EmitError> {
-        match rank.checked_sub(1) {
-            None => match &usage.typing {
-                Some(typing) => emit_typing_clause(w, &typing.value),
-                None => Ok(()),
-            },
-            Some(index) => match specializations[usize::from(index)] {
-                Some(clause) => emit_subsetting_clause(w, &clause.value),
-                None => Ok(()),
-            },
+    let emit_clause = |w: &mut EmitWriter<'_>, clause: &Clause<'_>| -> Result<(), EmitError> {
+        match clause {
+            Clause::Typing(typing) => emit_typing_clause(w, typing),
+            Clause::Multiple(relationship) => emit_subsetting_clause(w, relationship),
+            Clause::Single(kind, relationship) => {
+                emit_subsetting_operator(w, *kind, relationship.spelling);
+                w.push_qualified_reference("subsetting relationship", relationship.target)
+            }
         }
     };
-    for (_, rank) in clauses.iter().copied().filter(|c| leads_multiplicity(*c)) {
-        emit_clause(w, rank)?;
+    let before = clauses
+        .iter()
+        .take_while(|(offset, order, _)| {
+            multiplicity_offset.is_none_or(|at| *offset < at || (*order == 0 && *offset == at))
+        })
+        .count();
+    for (_, _, clause) in &clauses[..before] {
+        emit_clause(w, clause)?;
     }
     if let Some(multiplicity) = &usage.multiplicity {
         emit_multiplicity(w, &multiplicity.value)?;
     }
     emit_multiplicity_modifiers(w, &usage.multiplicity_modifiers);
-    for (_, rank) in clauses.iter().copied().filter(|c| !leads_multiplicity(*c)) {
-        emit_clause(w, rank)?;
+    for (_, _, clause) in &clauses[before..] {
+        emit_clause(w, clause)?;
     }
     if let Some(value) = &usage.value {
         emit_feature_value(w, value)?;
@@ -2217,12 +2253,16 @@ pub(crate) fn emit_enum_def(
                         if let Some(redefines) = &value.redefines {
                             emit_subsetting_clause(w, &redefines.value)?;
                         }
-                        if let Some(references) = &value.references {
-                            emit_subsetting_clause(w, &references.value)?;
-                        }
-                        if let Some(crosses) = &value.crosses {
-                            emit_subsetting_clause(w, &crosses.value)?;
-                        }
+                        emit_single_target_subsettings(
+                            w,
+                            crate::ast::SubsettingKind::References,
+                            &value.references,
+                        )?;
+                        emit_single_target_subsettings(
+                            w,
+                            crate::ast::SubsettingKind::Crosses,
+                            &value.crosses,
+                        )?;
                         if let Some(intersects) = &value.intersects {
                             emit_subsetting_clause(w, &intersects.value)?;
                         }
@@ -2418,15 +2458,12 @@ pub(crate) fn emit_connection_usage(
             emit_expression(w, &expr.value)?;
         }
     }
-    for clause in [
-        usage.redefines.as_ref(),
-        usage.references.as_ref(),
-        usage.crosses.as_ref(),
-        usage.intersects.as_ref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
+    if let Some(clause) = &usage.redefines {
+        emit_subsetting_clause(w, &clause.value)?;
+    }
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::References, &usage.references)?;
+    emit_single_target_subsettings(w, crate::ast::SubsettingKind::Crosses, &usage.crosses)?;
+    if let Some(clause) = &usage.intersects {
         emit_subsetting_clause(w, &clause.value)?;
     }
     if let Some(value) = &usage.value {

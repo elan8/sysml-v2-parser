@@ -598,8 +598,8 @@ fn usage_declaration_is_authored(declaration: &crate::ast::UsageDeclaration) -> 
         || declaration.multiplicity_modifiers.is_authored()
         || declaration.subsets.is_some()
         || declaration.redefines.is_some()
-        || declaration.references.is_some()
-        || declaration.crosses.is_some()
+        || !declaration.references.is_empty()
+        || !declaration.crosses.is_empty()
         || declaration.intersects.is_some()
 }
 

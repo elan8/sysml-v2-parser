@@ -269,9 +269,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.write_optional_subsetting("subsets", usage.subsets.as_ref())?;
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
-        if usage.references.is_some() {
+        if !usage.references.is_empty() {
             self.writer.write_char(' ')?;
-            self.write_optional_subsetting("references", usage.references.as_ref())?;
+            self.write_single_target_subsettings("references", &usage.references)?;
         }
         self.writer.write_str(" (value ")?;
         match &usage.value {
@@ -574,9 +574,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.writer.write_str(") ")?;
             self.write_optional_subsetting("redefines", declaration.redefines.as_ref())?;
             self.writer.write_char(' ')?;
-            self.write_optional_subsetting("references", declaration.references.as_ref())?;
+            self.write_single_target_subsettings("references", &declaration.references)?;
             self.writer.write_char(' ')?;
-            self.write_optional_subsetting("crosses", declaration.crosses.as_ref())?;
+            self.write_single_target_subsettings("crosses", &declaration.crosses)?;
             self.writer.write_char(' ')?;
             self.write_optional_subsetting("intersects", declaration.intersects.as_ref())?;
             self.writer.write_char(')')?;
@@ -840,19 +840,14 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.write_multiplicity_clause(usage.multiplicity.as_ref())?;
         self.writer.write_str(") ")?;
         self.write_multiplicity_modifiers(&usage.multiplicity_modifiers)?;
-        for (role, clause) in [
-            ("subsets", usage.subsets.as_ref()),
-            ("references", usage.references.as_ref()),
-            ("redefines", usage.redefines.as_ref()),
-            ("crosses", usage.crosses.as_ref()),
-        ] {
-            write!(self.writer, " ({role} ")?;
-            match clause {
-                Some(clause) => self.write_subsetting(&clause.value)?,
-                None => self.writer.write_str("none")?,
-            }
-            self.writer.write_char(')')?;
-        }
+        self.writer.write_char(' ')?;
+        self.write_optional_subsetting("subsets", usage.subsets.as_ref())?;
+        self.writer.write_char(' ')?;
+        self.write_single_target_subsettings("references", &usage.references)?;
+        self.writer.write_char(' ')?;
+        self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
+        self.writer.write_char(' ')?;
+        self.write_single_target_subsettings("crosses", &usage.crosses)?;
         self.writer.write_str(" (value ")?;
         match &usage.value {
             Some(value) => self.write_feature_value(&value.value)?,
@@ -2262,9 +2257,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.writer.write_str(") ")?;
             self.write_optional_subsetting("redefines", declaration.redefines.as_ref())?;
             self.writer.write_char(' ')?;
-            self.write_optional_subsetting("references", declaration.references.as_ref())?;
+            self.write_single_target_subsettings("references", &declaration.references)?;
             self.writer.write_char(' ')?;
-            self.write_optional_subsetting("crosses", declaration.crosses.as_ref())?;
+            self.write_single_target_subsettings("crosses", &declaration.crosses)?;
             self.writer.write_char(' ')?;
             self.write_optional_subsetting("intersects", declaration.intersects.as_ref())?;
             self.writer.write_str("))")?;
@@ -2524,9 +2519,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_str(") ")?;
         self.write_optional_subsetting("redefines", declaration.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("references", declaration.references.as_ref())?;
+        self.write_single_target_subsettings("references", &declaration.references)?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("crosses", declaration.crosses.as_ref())?;
+        self.write_single_target_subsettings("crosses", &declaration.crosses)?;
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("intersects", declaration.intersects.as_ref())
     }
@@ -2565,9 +2560,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_str(") ")?;
         self.write_optional_subsetting("redefines", declaration.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("references", declaration.references.as_ref())?;
+        self.write_single_target_subsettings("references", &declaration.references)?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("crosses", declaration.crosses.as_ref())?;
+        self.write_single_target_subsettings("crosses", &declaration.crosses)?;
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("intersects", declaration.intersects.as_ref())?;
         self.writer.write_char(')')
@@ -2960,12 +2955,12 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 }
                 super::FeatureSpecialization::ReferenceSubsetting(relationship) => {
                     self.writer.write_str("(reference-subsetting ")?;
-                    self.write_subsetting(&relationship.value)?;
+                    self.write_single_target_subsetting("references", relationship)?;
                     self.writer.write_char(')')?;
                 }
                 super::FeatureSpecialization::CrossSubsetting(relationship) => {
                     self.writer.write_str("(cross-subsetting ")?;
-                    self.write_subsetting(&relationship.value)?;
+                    self.write_single_target_subsetting("crosses", relationship)?;
                     self.writer.write_char(')')?;
                 }
                 super::FeatureSpecialization::Redefinition(relationship) => {
@@ -3259,8 +3254,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        if usage.references.is_some() {
-            self.write_optional_subsetting("references", usage.references.as_ref())?;
+        if !usage.references.is_empty() {
+            self.write_single_target_subsettings("references", &usage.references)?;
             self.writer.write_char(' ')?;
         }
         self.write_constraint_def_body(&usage.body)?;
@@ -3304,8 +3299,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             None => self.writer.write_str("none")?,
         }
         self.writer.write_str(") ")?;
-        if let Some(references) = &usage.references {
-            self.write_optional_subsetting("references", Some(references))?;
+        if !usage.references.is_empty() {
+            self.write_single_target_subsettings("references", &usage.references)?;
             self.writer.write_char(' ')?;
         }
         self.write_calc_def_body(&usage.body)?;
@@ -3694,9 +3689,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.writer.write_str(") ")?;
                 self.write_optional_subsetting("redefines", d.redefines.as_ref())?;
                 self.writer.write_char(' ')?;
-                self.write_optional_subsetting("references", d.references.as_ref())?;
+                self.write_single_target_subsettings("references", &d.references)?;
                 self.writer.write_char(' ')?;
-                self.write_optional_subsetting("crosses", d.crosses.as_ref())?;
+                self.write_single_target_subsettings("crosses", &d.crosses)?;
                 self.writer.write_char(' ')?;
                 self.write_optional_subsetting("intersects", d.intersects.as_ref())?;
                 self.writer.write_str(") (value ")?;
@@ -4289,14 +4284,12 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         }
         self.writer.write_str(") ")?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
-        for (label, relationship) in [
-            ("references", &usage.references),
-            ("crosses", &usage.crosses),
-            ("intersects", &usage.intersects),
-        ] {
-            self.writer.write_char(' ')?;
-            self.write_optional_subsetting(label, relationship.as_deref())?;
-        }
+        self.writer.write_char(' ')?;
+        self.write_single_target_subsettings("references", &usage.references)?;
+        self.writer.write_char(' ')?;
+        self.write_single_target_subsettings("crosses", &usage.crosses)?;
+        self.writer.write_char(' ')?;
+        self.write_optional_subsetting("intersects", usage.intersects.as_deref())?;
         self.writer.write_str(" (value ")?;
         if let Some(value) = &usage.value {
             self.write_feature_value(&value.value)?;
@@ -4351,8 +4344,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        if usage.references.is_some() {
-            self.write_optional_subsetting("references", usage.references.as_ref())?;
+        if !usage.references.is_empty() {
+            self.write_single_target_subsettings("references", &usage.references)?;
             self.writer.write_char(' ')?;
         }
         if let Some(value) = &usage.value {
@@ -4408,8 +4401,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        if usage.references.is_some() {
-            self.write_optional_subsetting("references", usage.references.as_ref())?;
+        if !usage.references.is_empty() {
+            self.write_single_target_subsettings("references", &usage.references)?;
             self.writer.write_char(' ')?;
         }
         self.write_state_body(&usage.body)?;
@@ -5567,7 +5560,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.writer.write_str("none")?;
         }
         self.writer.write_str(") ")?;
-        self.write_optional_subsetting("references", end.references.as_ref())?;
+        self.write_single_target_subsettings("references", &end.references)?;
         self.writer.write_char(' ')?;
         if let Some(subsets) = &end.subsets {
             self.write_optional_subsetting("subsets", Some(subsets))?;
@@ -5578,7 +5571,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_str(") ")?;
         self.write_optional_subsetting("redefines", end.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("crosses", end.crosses.as_ref())?;
+        self.write_single_target_subsettings("crosses", &end.crosses)?;
         self.writer.write_char(')')
     }
 
@@ -5755,6 +5748,39 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.write_subsetting(&relationship.value)?;
         } else {
             self.writer.write_str("none")?;
+        }
+        self.writer.write_char(')')
+    }
+
+    fn write_single_target_subsetting(
+        &mut self,
+        role: &str,
+        clause: &Node<super::SingleTargetSubsetting>,
+    ) -> io::Result<()> {
+        let spelling = match clause.value.spelling {
+            super::SubsettingSpelling::Operator => "operator",
+            super::SubsettingSpelling::Keyword => "keyword",
+        };
+        write!(
+            self.writer,
+            "(relationship (kind {role}) (spelling {spelling}) (target "
+        )?;
+        self.write_reference(clause.value.target)?;
+        self.writer.write_str("))")
+    }
+
+    fn write_single_target_subsettings(
+        &mut self,
+        role: &str,
+        clauses: &[Node<super::SingleTargetSubsetting>],
+    ) -> io::Result<()> {
+        write!(self.writer, "({role}")?;
+        if clauses.is_empty() {
+            self.writer.write_str(" none")?;
+        }
+        for clause in clauses {
+            self.writer.write_char(' ')?;
+            self.write_single_target_subsetting(role, clause)?;
         }
         self.writer.write_char(')')
     }
@@ -5953,9 +5979,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.write_multiplicity_clause(multiplicity.as_deref())?;
             self.writer.write_str(") ")?;
             self.write_multiplicity_modifiers(modifiers)?;
-            if let Some(references) = references {
+            if !references.is_empty() {
                 self.writer.write_char(' ')?;
-                self.write_optional_subsetting("references", Some(references))?;
+                self.write_single_target_subsettings("references", references)?;
             }
         }
         self.writer.write_str(" (part ")?;
@@ -6387,16 +6413,16 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.write_multiplicity_clause(subject.multiplicity.as_ref())?;
         self.writer.write_str(") ")?;
         self.write_multiplicity_modifiers(&subject.multiplicity_modifiers)?;
-        for (role, clause) in [
-            ("subsets", subject.subsets.as_ref()),
-            ("redefines", subject.redefines.as_ref()),
-            ("references", subject.references.as_ref()),
-            ("crosses", subject.crosses.as_ref()),
-            ("intersects", subject.intersects.as_ref()),
-        ] {
-            self.writer.write_char(' ')?;
-            self.write_optional_subsetting(role, clause)?;
-        }
+        self.writer.write_char(' ')?;
+        self.write_optional_subsetting("subsets", subject.subsets.as_ref())?;
+        self.writer.write_char(' ')?;
+        self.write_optional_subsetting("redefines", subject.redefines.as_ref())?;
+        self.writer.write_char(' ')?;
+        self.write_single_target_subsettings("references", &subject.references)?;
+        self.writer.write_char(' ')?;
+        self.write_single_target_subsettings("crosses", &subject.crosses)?;
+        self.writer.write_char(' ')?;
+        self.write_optional_subsetting("intersects", subject.intersects.as_ref())?;
         self.writer.write_str(" (value ")?;
         if let Some(value) = &subject.value {
             self.write_feature_value(&value.value)?;
@@ -6498,7 +6524,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("subsets", usage.subsets.as_ref())?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("references", usage.references.as_ref())?;
+        self.write_single_target_subsettings("references", &usage.references)?;
         self.writer.write_char(' ')?;
         self.write_requirement_body(&usage.body)?;
         self.writer.write_char(')')
@@ -6511,8 +6537,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             usage.short_name,
             usage.typing.as_ref(),
         )?;
-        if usage.references.is_some() {
-            self.write_optional_subsetting("references", usage.references.as_ref())?;
+        if !usage.references.is_empty() {
+            self.write_single_target_subsettings("references", &usage.references)?;
             self.writer.write_char(' ')?;
         }
         self.write_attribute_body(&usage.body)?;
@@ -6537,8 +6563,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             usage.short_name,
             usage.typing.as_ref(),
         )?;
-        if usage.references.is_some() {
-            self.write_optional_subsetting("references", usage.references.as_ref())?;
+        if !usage.references.is_empty() {
+            self.write_single_target_subsettings("references", &usage.references)?;
             self.writer.write_char(' ')?;
         }
         self.writer.write_str("(ends")?;
@@ -6828,9 +6854,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("subsets", usage.subsets.as_ref())?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("references", usage.references.as_ref())?;
+        self.write_single_target_subsettings("references", &usage.references)?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("crosses", usage.crosses.as_ref())?;
+        self.write_single_target_subsettings("crosses", &usage.crosses)?;
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
         self.writer.write_str(" (value ")?;
@@ -6876,8 +6902,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.writer.write_str("none")?;
         }
         self.writer.write_str(") ")?;
-        if let Some(references) = &usage.references {
-            self.write_optional_subsetting("references", Some(references))?;
+        if !usage.references.is_empty() {
+            self.write_single_target_subsettings("references", &usage.references)?;
             self.writer.write_char(' ')?;
         }
         self.write_rendering_usage_body(&usage.body)?;
@@ -7145,12 +7171,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.writer.write_str(") ")?;
                             self.write_optional_subsetting("redefines", value.redefines.as_ref())?;
                             self.writer.write_char(' ')?;
-                            self.write_optional_subsetting(
-                                "references",
-                                value.references.as_ref(),
-                            )?;
+                            self.write_single_target_subsettings("references", &value.references)?;
                             self.writer.write_char(' ')?;
-                            self.write_optional_subsetting("crosses", value.crosses.as_ref())?;
+                            self.write_single_target_subsettings("crosses", &value.crosses)?;
                             self.writer.write_char(' ')?;
                             self.write_optional_subsetting(
                                 "intersects",
@@ -7363,9 +7386,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("references", usage.references.as_ref())?;
+        self.write_single_target_subsettings("references", &usage.references)?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("crosses", usage.crosses.as_ref())?;
+        self.write_single_target_subsettings("crosses", &usage.crosses)?;
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("intersects", usage.intersects.as_ref())?;
         self.writer.write_str(" (value ")?;
@@ -7420,9 +7443,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("references", usage.references.as_ref())?;
+        self.write_single_target_subsettings("references", &usage.references)?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("crosses", usage.crosses.as_ref())?;
+        self.write_single_target_subsettings("crosses", &usage.crosses)?;
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("intersects", usage.intersects.as_ref())?;
         self.writer.write_str(" (value ")?;
@@ -7479,9 +7502,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_str(") ")?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("references", usage.references.as_ref())?;
+        self.write_single_target_subsettings("references", &usage.references)?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("crosses", usage.crosses.as_ref())?;
+        self.write_single_target_subsettings("crosses", &usage.crosses)?;
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("intersects", usage.intersects.as_ref())?;
         self.writer.write_str(" (value ")?;
@@ -7547,9 +7570,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_str(") ")?;
         self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("references", usage.references.as_ref())?;
+        self.write_single_target_subsettings("references", &usage.references)?;
         self.writer.write_char(' ')?;
-        self.write_optional_subsetting("crosses", usage.crosses.as_ref())?;
+        self.write_single_target_subsettings("crosses", &usage.crosses)?;
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("intersects", usage.intersects.as_ref())?;
         self.writer.write_str(" (value ")?;

@@ -423,7 +423,10 @@ pub(crate) fn parse_requirement_usage_payload_with_abstract(
                 .subsets
                 .map(|(target, _)| target)
                 .or(header.subsets),
-            references: post_body_specialization.references.or(header.references),
+            references: crate::parser::usage::append_single_target_subsettings(
+                header.references,
+                post_body_specialization.references,
+            ),
             is_abstract,
             // `variation` is only spelled at the member-position `requirement_usage` parser, which
             // sets this after the fact (this shared payload is also reached from
@@ -738,8 +741,8 @@ fn subject_decl_inner(input: Input<'_>) -> IResult<Input<'_>, Node<SubjectDecl>>
         && header.typing.is_none()
         && header.subsets.is_none()
         && header.redefines.is_none()
-        && header.references.is_none()
-        && header.crosses.is_none()
+        && header.references.is_empty()
+        && header.crosses.is_empty()
         && header.intersects.is_none()
         && header.multiplicity.is_none()
         && !header.multiplicity_modifiers.is_authored()

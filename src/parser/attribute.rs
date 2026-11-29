@@ -516,8 +516,8 @@ pub(crate) fn attribute_feature_binding(
                 typing,
                 subsets,
                 redefines,
-                references: None,
-                crosses: None,
+                references: Vec::new(),
+                crosses: Vec::new(),
                 intersects: None,
                 value,
                 body,
@@ -929,7 +929,7 @@ pub(crate) fn attribute_usage(input: Input<'_>) -> IResult<Input<'_>, Node<Attri
         /// the `::>` reference-subsetting target stands in for the name, same pattern as
         /// `PrefixRedefines` for `:>>`.
         PrefixReferences {
-            references: Node<SubsettingRelationship>,
+            references: Node<crate::ast::SingleTargetSubsetting>,
         },
         /// `attribute :> differencesOf[1] { ... }` (GH-88.5, `Geometry Examples/
         /// CarWithShapeAndCSG.sysml:84`): the `:>` subsets target stands in for the name, same
@@ -1156,11 +1156,15 @@ pub(crate) fn attribute_usage(input: Input<'_>) -> IResult<Input<'_>, Node<Attri
         .or(leading_clauses.subsets)
         .map(|(target, _)| target)
         .or(head_subsets);
-    let references = trailing_clauses
-        .references
-        .or(leading_clauses.references)
-        .or(head_references);
-    let crosses = trailing_clauses.crosses.or(leading_clauses.crosses);
+    let references = head_references
+        .into_iter()
+        .chain(leading_clauses.references)
+        .chain(trailing_clauses.references)
+        .collect();
+    let crosses = crate::parser::usage::append_single_target_subsettings(
+        leading_clauses.crosses,
+        trailing_clauses.crosses,
+    );
     let intersects = trailing_clauses.intersects.or(leading_clauses.intersects);
     let value =
         value.or(leading_subsets_value.map(crate::parser::feature_value::wrap_bind_expression));

@@ -1,8 +1,8 @@
 //! Shared usage grammar fragments from `UsageDeclaration` / `FeatureSpecializationPart`.
 
 use crate::ast::{
-    Expression, Multiplicity, Node, QualifiedReferenceId, Span, SubsettingKind,
-    SubsettingRelationship, TypingKind, TypingRelationship, UsageDeclaration,
+    Expression, Multiplicity, Node, QualifiedReferenceId, SingleTargetSubsetting, Span,
+    SubsettingKind, SubsettingRelationship, TypingKind, TypingRelationship, UsageDeclaration,
 };
 use crate::parser::expr::expression;
 use crate::parser::lex::{
@@ -148,8 +148,8 @@ pub(crate) fn ref_prefix(input: Input<'_>) -> IResult<Input<'_>, RefPrefix> {
 pub(crate) struct SpecializationClauses {
     pub subsets: Option<(Node<SubsettingRelationship>, Option<Node<Expression>>)>,
     pub redefines: Option<Node<SubsettingRelationship>>,
-    pub references: Option<Node<SubsettingRelationship>>,
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     pub intersects: Option<Node<SubsettingRelationship>>,
     pub had_any: bool,
 }
@@ -165,8 +165,8 @@ pub(crate) struct UsageHeader {
     /// value must carry it forward rather than silently losing the expression.
     pub subsetting_value: Option<Node<Expression>>,
     pub redefines: Option<Node<SubsettingRelationship>>,
-    pub references: Option<Node<SubsettingRelationship>>,
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     pub intersects: Option<Node<SubsettingRelationship>>,
     pub had_specialization: bool,
     /// Multiplicity clause captured by [`feature_usage_header`], whether it was written before
@@ -624,38 +624,42 @@ pub(crate) fn prefix_redefinition_target(
 /// Reference subsetting: `::>` / `references` target.
 pub(crate) fn reference_subsetting(
     input: Input<'_>,
-) -> IResult<Input<'_>, Node<SubsettingRelationship>> {
-    let before = input;
+) -> IResult<Input<'_>, Node<SingleTargetSubsetting>> {
+    let (before, _) = ws_and_notes(input)?;
     let (input, (spelling, target)) = (
-        preceded(
-            ws_and_notes,
-            crate::parser::lex::spelled_references_operator,
-        ),
-        preceded(ws_and_notes, specialization_targets),
+        crate::parser::lex::spelled_references_operator,
+        preceded(ws_and_notes, specialization_target),
     )
-        .parse(input)?;
-    let span = span_from_to(before, input);
+        .parse(before)?;
     Ok((
         input,
-        spelled_subsetting_relationship_node(target, SubsettingKind::References, spelling, span),
+        node_from_to(before, input, SingleTargetSubsetting { target, spelling }),
     ))
 }
 
 /// Cross subsetting: `=>` / `crosses` target.
 pub(crate) fn cross_subsetting(
     input: Input<'_>,
-) -> IResult<Input<'_>, Node<SubsettingRelationship>> {
-    let before = input;
+) -> IResult<Input<'_>, Node<SingleTargetSubsetting>> {
+    let (before, _) = ws_and_notes(input)?;
     let (input, (spelling, target)) = (
-        preceded(ws_and_notes, crate::parser::lex::spelled_crosses_operator),
-        preceded(ws_and_notes, specialization_targets),
+        crate::parser::lex::spelled_crosses_operator,
+        preceded(ws_and_notes, specialization_target),
     )
-        .parse(input)?;
-    let span = span_from_to(before, input);
+        .parse(before)?;
     Ok((
         input,
-        spelled_subsetting_relationship_node(target, SubsettingKind::Crosses, spelling, span),
+        node_from_to(before, input, SingleTargetSubsetting { target, spelling }),
     ))
+}
+
+/// Combine successive header positions without combining relationships.
+pub(crate) fn append_single_target_subsettings(
+    mut leading: Vec<Node<SingleTargetSubsetting>>,
+    trailing: Vec<Node<SingleTargetSubsetting>>,
+) -> Vec<Node<SingleTargetSubsetting>> {
+    leading.extend(trailing);
+    leading
 }
 
 /// Intersecting: `intersects` target(s), e.g. `intersects a, b`. Previously tokenized and
@@ -765,10 +769,10 @@ fn specialization_clauses_with(
             merge_into(&mut out.redefines, value);
             input = rest;
         } else if let Ok((rest, value)) = reference_subsetting(after_ws) {
-            merge_into(&mut out.references, value);
+            out.references.push(value);
             input = rest;
         } else if let Ok((rest, value)) = cross_subsetting(after_ws) {
-            merge_into(&mut out.crosses, value);
+            out.crosses.push(value);
             input = rest;
         } else if let Ok((rest, value)) = intersecting(after_ws) {
             merge_into(&mut out.intersects, value);
@@ -993,8 +997,8 @@ fn merge_clauses(
     SpecializationClauses {
         subsets,
         redefines: merge_groups(first.redefines, second.redefines),
-        references: merge_groups(first.references, second.references),
-        crosses: merge_groups(first.crosses, second.crosses),
+        references: append_single_target_subsettings(first.references, second.references),
+        crosses: append_single_target_subsettings(first.crosses, second.crosses),
         intersects: merge_groups(first.intersects, second.intersects),
         had_any: first.had_any || second.had_any,
     }
@@ -1018,8 +1022,8 @@ fn merge_usage_header(
     };
     let subsets = merge_groups(leading_subsets, trailing_subsets);
     let redefines = merge_groups(leading.redefines, trailing.redefines);
-    let references = merge_groups(leading.references, trailing.references);
-    let crosses = merge_groups(leading.crosses, trailing.crosses);
+    let references = append_single_target_subsettings(leading.references, trailing.references);
+    let crosses = append_single_target_subsettings(leading.crosses, trailing.crosses);
     let intersects = merge_groups(leading.intersects, trailing.intersects);
     let (_, _, typing) = typing_reference_fields_from_result(type_result);
     UsageHeader {
@@ -1265,8 +1269,12 @@ mod tests {
         let input = span_input("references portA ;");
         let (rest, target) = reference_subsetting(input).expect("references");
         assert_eq!(
-            rel_target_kind(input, &target),
-            ("portA".to_string(), SubsettingKind::References)
+            reference_text(input, target.value.target).as_deref(),
+            Some("portA")
+        );
+        assert_eq!(
+            target.value.spelling,
+            crate::ast::SubsettingSpelling::Keyword
         );
         assert!(rest.fragment().trim_ascii_start().starts_with(b";"));
     }
@@ -1276,31 +1284,27 @@ mod tests {
         let input = span_input("=> other ;");
         let (rest, target) = cross_subsetting(input).expect("crosses");
         assert_eq!(
-            rel_target_kind(input, &target),
-            ("other".to_string(), SubsettingKind::Crosses)
+            reference_text(input, target.value.target).as_deref(),
+            Some("other")
+        );
+        assert_eq!(
+            target.value.spelling,
+            crate::ast::SubsettingSpelling::Operator
         );
         assert!(rest.fragment().trim_ascii_start().starts_with(b";"));
     }
 
     #[test]
-    fn specialization_clauses_multi_target_references() {
-        let input = span_input("references a, b crosses c, d ;");
-        let (rest, clauses) = specialization_clauses(input).expect("clauses");
-        assert_eq!(
-            clauses
-                .references
-                .as_ref()
-                .map(|rel| rel_target_kind(input, rel)),
-            Some(("a, b".to_string(), SubsettingKind::References))
-        );
-        assert_eq!(
-            clauses
-                .crosses
-                .as_ref()
-                .map(|rel| rel_target_kind(input, rel)),
-            Some(("c, d".to_string(), SubsettingKind::Crosses))
-        );
-        assert!(rest.fragment().trim_ascii_start().starts_with(b";"));
+    fn specialization_clauses_leave_commas_after_single_targets() {
+        let input = span_input("references a, b;");
+        let (rest, clauses) = specialization_clauses(input).expect("reference subsetting");
+        assert_eq!(clauses.references.len(), 1);
+        assert_eq!(rest.fragment(), b", b;");
+
+        let input = span_input("crosses c, d;");
+        let (rest, clauses) = specialization_clauses(input).expect("cross subsetting");
+        assert_eq!(clauses.crosses.len(), 1);
+        assert_eq!(rest.fragment(), b", d;");
     }
 
     #[test]
@@ -1339,9 +1343,10 @@ mod tests {
         assert_eq!(
             clauses
                 .crosses
-                .as_ref()
-                .map(|rel| rel_target_kind(input, rel)),
-            Some(("b".to_string(), SubsettingKind::Crosses))
+                .first()
+                .and_then(|rel| reference_text(input, rel.value.target))
+                .as_deref(),
+            Some("b")
         );
         assert_eq!(
             clauses
