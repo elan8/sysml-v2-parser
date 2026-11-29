@@ -497,6 +497,32 @@ mod serde_tests {
         });
     }
 
+    #[test]
+    fn rejects_a_view_source_succession_with_corrupted_keyword_span() {
+        struct CorruptViewSourceSuccession(bool);
+        impl VisitorMut for CorruptViewSourceSuccession {
+            fn visit_view_source_succession(
+                &mut self,
+                succession: &mut crate::ast::ViewSourceSuccession,
+            ) {
+                succession.then_span.offset = 0;
+                self.0 = true;
+            }
+        }
+        let source = "view def Report { port original; then [1] protected port successor; }";
+        let document = crate::parse(source).expect("view source succession");
+        let encoded = serde_json::to_value(&document).expect("a valid view serializes");
+        assert_eq!(
+            serde_json::from_value::<ParsedDocument>(encoded).expect("a valid view deserializes"),
+            document,
+        );
+        assert_typed_corruption_is_rejected(source, |document| {
+            let mut corruption = CorruptViewSourceSuccession(false);
+            apply_visitor(&mut corruption, document);
+            assert!(corruption.0, "the visitor must reach the source succession");
+        });
+    }
+
     fn assert_binding_corruption_is_rejected(source: &str, kind: BindingCorruption) {
         assert_typed_corruption_is_rejected(source, |document| {
             let mut corruption = CorruptBinding {

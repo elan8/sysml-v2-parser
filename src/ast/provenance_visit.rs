@@ -13,7 +13,7 @@ use super::visit::{
     walk_interface_part, walk_kerml_binding_end_pair, walk_kerml_binding_member,
     walk_metadata_annotation, walk_metadata_body_usage, walk_metadata_keyword_usage,
     walk_occurrence_usage_prefix, walk_satisfy_requirement_usage, walk_single_target_subsetting,
-    walk_succession_usage, walk_usage_extension_keyword, Visitor,
+    walk_succession_usage, walk_usage_extension_keyword, walk_view_source_succession, Visitor,
 };
 use super::*;
 
@@ -306,6 +306,18 @@ impl Visitor for ProvenanceValidator<'_> {
             ));
         }
         walk_single_target_subsetting(self, node);
+    }
+
+    fn visit_view_source_succession(&mut self, node: &ViewSourceSuccession) {
+        if !is_view_occurrence_usage(&node.usage().value) {
+            self.check(Err(
+                "view source succession requires an occurrence usage".to_owned()
+            ));
+            return;
+        }
+        self.check(self.delimiter(&node.then_span, "then", "view source succession keyword"));
+        self.check(self.owned(&node.then_span, "view source succession keyword"));
+        walk_view_source_succession(self, node);
     }
 
     fn visit_flow_payload_clause(&mut self, node: &Node<FlowPayloadClause>) {

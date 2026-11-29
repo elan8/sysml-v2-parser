@@ -854,6 +854,15 @@ pub(crate) fn emit_view_def(
                     crate::ast::ViewDefBodyElement::DefaultReferenceUsage(member) => {
                         super::structure::emit_default_reference_usage(w, path, &member.value)?;
                     }
+                    crate::ast::ViewDefBodyElement::SharedDefinitionBodyItem(member) => {
+                        super::root::emit_package_body_element(w, path, &member.member().value)?;
+                    }
+                    crate::ast::ViewDefBodyElement::SourceSuccession(succession) => {
+                        emit_view_source_succession(w, path, succession)?;
+                    }
+                    crate::ast::ViewDefBodyElement::VariantUsage(member) => {
+                        super::structure::emit_variant_usage(w, path, &member.value)?;
+                    }
                     crate::ast::ViewDefBodyElement::Annotating(member) => {
                         super::root::emit_annotating_member(w, path, member)?;
                     }
@@ -981,6 +990,18 @@ pub(crate) fn emit_view_usage(
                     }
                     crate::ast::ViewBodyElement::DefaultReferenceUsage(member) => {
                         super::structure::emit_default_reference_usage(w, path, &member.value)?;
+                    }
+                    crate::ast::ViewBodyElement::SharedDefinitionBodyItem(member) => {
+                        super::root::emit_package_body_element(w, path, &member.member().value)?;
+                    }
+                    crate::ast::ViewBodyElement::SourceSuccession(succession) => {
+                        emit_view_source_succession(w, path, succession)?;
+                    }
+                    crate::ast::ViewBodyElement::VariantUsage(member) => {
+                        super::structure::emit_variant_usage(w, path, &member.value)?;
+                    }
+                    crate::ast::ViewBodyElement::ViewpointUsage(member) => {
+                        emit_viewpoint_usage(w, path, &member.value)?;
                     }
                     crate::ast::ViewBodyElement::Annotating(member) => {
                         super::root::emit_annotating_member(w, path, member)?;
@@ -1134,6 +1155,19 @@ pub(crate) fn emit_viewpoint_def(
         emit_typing_clause(w, &spec.value)?;
     }
     super::requirement::emit_requirement_body_pub(w, path, &def.body)
+}
+
+fn emit_view_source_succession(
+    w: &mut EmitWriter<'_>,
+    path: &str,
+    succession: &crate::ast::ViewSourceSuccession,
+) -> Result<(), EmitError> {
+    w.push_str("then ");
+    if let Some(multiplicity) = &succession.source_multiplicity {
+        emit_multiplicity(w, &multiplicity.value)?;
+        w.push_char(' ');
+    }
+    super::root::emit_package_body_element(w, path, &succession.usage().value)
 }
 
 pub(crate) fn emit_viewpoint_usage(

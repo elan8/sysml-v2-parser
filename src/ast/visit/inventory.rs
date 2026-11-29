@@ -1397,6 +1397,11 @@ macro_rules! ast_traversal {
                 walk_view_def_body_element(self, node)
             }
 
+            /// Visits a source succession and the occurrence usage it introduces.
+            fn visit_view_source_succession(&mut self, node: &$($mutability)? ViewSourceSuccession) {
+                walk_view_source_succession(self, node)
+            }
+
             /// Visits [`ViewRenderingUsage`]; the default implementation walks its children.
             fn visit_view_rendering_usage(&mut self, node: &$($mutability)? Node<ViewRenderingUsage>) {
                 walk_view_rendering_usage(self, node)
@@ -7910,6 +7915,9 @@ macro_rules! ast_traversal {
                 ViewDefBodyElement::PartUsage(member) => visitor.visit_part_usage(member),
                 ViewDefBodyElement::ItemUsage(member) => visitor.visit_item_usage(member),
                 ViewDefBodyElement::DefaultReferenceUsage(member) => visitor.visit_default_reference_usage(member),
+                ViewDefBodyElement::SourceSuccession(succession) => visitor.visit_view_source_succession(succession),
+                ViewDefBodyElement::SharedDefinitionBodyItem(member) => visitor.visit_package_body_element(&$($mutability)? member.member),
+                ViewDefBodyElement::VariantUsage(member) => visitor.visit_variant_usage(member),
                 ViewDefBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }
@@ -8141,6 +8149,15 @@ macro_rules! ast_traversal {
             }
         }
 
+        pub fn walk_view_source_succession<V: $Visitor>(visitor: &mut V, node: &$($mutability)? ViewSourceSuccession) {
+            let ViewSourceSuccession { then_span, source_multiplicity, usage } = node;
+            visitor.visit_span(then_span);
+            if let Some(multiplicity) = source_multiplicity {
+                visitor.visit_multiplicity(multiplicity);
+            }
+            visitor.visit_package_body_element(usage);
+        }
+
         pub fn walk_view_body_element<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<ViewBodyElement>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
@@ -8154,6 +8171,10 @@ macro_rules! ast_traversal {
                 ViewBodyElement::PartUsage(member) => visitor.visit_part_usage(member),
                 ViewBodyElement::ItemUsage(member) => visitor.visit_item_usage(member),
                 ViewBodyElement::DefaultReferenceUsage(member) => visitor.visit_default_reference_usage(member),
+                ViewBodyElement::SourceSuccession(succession) => visitor.visit_view_source_succession(succession),
+                ViewBodyElement::SharedDefinitionBodyItem(member) => visitor.visit_package_body_element(&$($mutability)? member.member),
+                ViewBodyElement::VariantUsage(member) => visitor.visit_variant_usage(member),
+                ViewBodyElement::ViewpointUsage(member) => visitor.visit_viewpoint_usage(member),
                 ViewBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }

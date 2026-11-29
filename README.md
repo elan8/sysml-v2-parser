@@ -53,6 +53,9 @@ spelling and `target` for the referenced feature.
 Reference and cross subsettings are ordered lists of `SingleTargetSubsetting` nodes.
 Each authored `::>`, `references`, `=>`, or `crosses` clause contributes one target.
 
+View bodies expose shared definition and usage members through `ViewDefinitionBodyMember`.
+Source successions expose the introduced occurrence usage and its optional source multiplicity.
+
 ## Conformance
 
 The grammar is pinned in [`docs/conformance-target`](docs/conformance-target) and exposed as

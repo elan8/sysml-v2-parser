@@ -264,6 +264,8 @@ payloads!(
     ViewBodyElement,
     ViewDef,
     ViewDefBodyElement,
+    ViewDefinitionBodyMember,
+    ViewSourceSuccession,
     ViewRenderingUsage,
     ViewUsage,
     ViewpointDef,
