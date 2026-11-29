@@ -352,6 +352,20 @@ pub(crate) const CALC_DEF_BODY_STARTERS: &[&[u8]] = &[
     b"alias",
     // KerML TypeBodyElement admits BindingConnector through FeatureElement.
     b"binding",
+    // Connector and succession members can start with a KerML feature or member prefix.
+    b"connector",
+    b"succession",
+    b"member",
+    b"derived",
+    b"abstract",
+    b"composite",
+    b"portion",
+    b"var",
+    b"const",
+    b"end",
+    b"private",
+    b"protected",
+    b"public",
     // `TypeBodyElement -> FeatureMember -> OwnedFeatureMember -> FeatureElement -> Flow` (KerML
     // BNF 434, 519, 526, 360/369, 1303): a KerML type body owns a `flow` member, so recovery
     // resynchronizes on the keyword rather than swallowing the flow after a malformed sibling.

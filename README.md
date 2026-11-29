@@ -46,6 +46,10 @@ Read the `connector` field of a connection usage or standalone `connect` to insp
 `ConnectorPart`. The `Binary` variant uses `to`, and the `Nary` variant uses parentheses and
 commas, including when the list contains exactly two ends.
 
+KerML connectors expose their declaration alternative as `KermlConnectorForm`. When a
+connector end declares a name, read `declared_name` for its identification and operator
+spelling and `target` for the referenced feature.
+
 ## Conformance
 
 The grammar is pinned in [`docs/conformance-target`](docs/conformance-target) and exposed as

@@ -869,30 +869,19 @@ fn calc_usage_follows_visibility(input: Input<'_>) -> bool {
     had_modifiers && starts_with_keyword(after_mods.fragment(), b"calc")
 }
 
-/// One end of a connector/binding/succession member: `[mult]?` feature chain.
+/// A KerML connector end with an optional cross multiplicity and declared name.
 pub(crate) fn kerml_connector_end(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<crate::ast::KermlConnectorEnd>> {
     let start = input;
-    let (input, _) = ws_and_notes(input)?;
     let (input, multiplicity) = opt(preceded(
         ws_and_notes,
         crate::parser::usage::multiplicity_node,
     ))
     .parse(input)?;
+    let (input, declared_name) = crate::parser::connector::connector_end_name(input)?;
     let (input, target) =
         preceded(ws_and_notes, crate::parser::lex::reference_path).parse(input)?;
-    // `references <chain>` / `::> <chain>` on the end itself: `from [0..*]
-    // separateOccurrenceToo references elements.notIntersection to ...` (`Occurrences.kerml`),
-    // `connector a ::> a.x to b;` (KerML class bodies).
-    let (input, references) = opt(preceded(
-        alt((
-            map((ws_and_notes, tag(&b"references"[..]), ws1), |_| ()),
-            map((ws_and_notes, tag(&b"::>"[..]), ws_and_notes), |_| ()),
-        )),
-        crate::parser::lex::reference_path,
-    ))
-    .parse(input)?;
     Ok((
         input,
         node_from_to(
@@ -900,127 +889,183 @@ pub(crate) fn kerml_connector_end(
             input,
             crate::ast::KermlConnectorEnd {
                 multiplicity,
+                declared_name,
                 target,
-                references,
             },
         ),
     ))
 }
 
-/// KerML connector member: `connector` `all`? name? `:` type mult? (`from` end `to` end)? body,
-/// e.g. `connector :HappensDuring from [1] self to [1] this;` or `private connector all during:
-/// HappensDuring[0..1] from self to occ;` (Kernel Semantic Library `Occurrences.kerml`).
 pub(crate) fn kerml_connector_member(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<crate::ast::KermlConnectorMember>> {
-    // Speculated at member starts it does not own; refuse unless one of this production's
-    // leading words follows the trivia, before entering an arena transaction.
+    let (head, _) = ws_and_notes(input)?;
+    let (head, _) = visibility_prefix(head)?;
+    let (head, _) = crate::parser::occurrence_prefix::optional_keyword_token(head, b"member")?;
+    let (head, prefix) = crate::parser::feature_prefix::feature_prefix_head(head);
+    if !starts_with_keyword(head.fragment(), b"connector")
+        && !head.fragment().starts_with(b"#")
+        && !matches!(prefix, crate::ast::FeaturePrefixHead::End { .. })
     {
-        let (cursor, _) = ws_and_notes(input)?;
-        if !(starts_with_keyword(cursor.fragment(), b"connector")
-            || starts_with_keyword(cursor.fragment(), b"public")
-            || starts_with_keyword(cursor.fragment(), b"private")
-            || starts_with_keyword(cursor.fragment(), b"protected"))
-        {
-            return Err(nom::Err::Error(nom::error::Error::new(
-                input,
-                nom::error::ErrorKind::Tag,
-            )));
-        }
+        return Err(nom::Err::Error(nom::error::Error::new(
+            input,
+            nom::error::ErrorKind::Tag,
+        )));
     }
     crate::parser::span::reference_transaction(input, kerml_connector_member_inner)
+}
+
+fn kerml_connector_binary(
+    input: Input<'_>,
+    from_span: Option<crate::ast::Span>,
+) -> IResult<Input<'_>, crate::ast::KermlConnectorForm> {
+    let (input, from) = kerml_connector_end(input)?;
+    let (input, to_span) = crate::parser::occurrence_prefix::keyword_token(input, b"to")?;
+    let (input, to) = kerml_connector_end(input)?;
+    Ok((
+        input,
+        crate::ast::KermlConnectorForm::Binary {
+            from_span,
+            from,
+            to_span,
+            to,
+        },
+    ))
+}
+
+fn kerml_connector_following_end(
+    input: Input<'_>,
+) -> IResult<Input<'_>, crate::ast::KermlConnectorFollowingEnd> {
+    let (input, (comma_span, _)) =
+        preceded(ws_and_notes, crate::parser::with_span(tag(&b","[..]))).parse(input)?;
+    let (input, end) = kerml_connector_end(input)?;
+    Ok((
+        input,
+        crate::ast::KermlConnectorFollowingEnd { comma_span, end },
+    ))
+}
+
+fn kerml_connector_nary(input: Input<'_>) -> IResult<Input<'_>, crate::ast::KermlConnectorForm> {
+    let (input, (open_span, _)) =
+        preceded(ws_and_notes, crate::parser::with_span(tag(&b"("[..]))).parse(input)?;
+    let (input, first) = kerml_connector_end(input)?;
+    let (input, second) = kerml_connector_following_end(input)?;
+    let (input, remaining) = nom::multi::many0(kerml_connector_following_end).parse(input)?;
+    let (input, (close_span, _)) =
+        preceded(ws_and_notes, crate::parser::with_span(tag(&b")"[..]))).parse(input)?;
+    Ok((
+        input,
+        crate::ast::KermlConnectorForm::Nary {
+            open_span,
+            first,
+            second,
+            remaining,
+            close_span,
+        },
+    ))
 }
 
 fn kerml_connector_member_inner(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<crate::ast::KermlConnectorMember>> {
+    use crate::ast::{FeaturePrefixHead, KermlConnectorForm, KermlConnectorMember};
+    use crate::parser::occurrence_prefix::{keyword_token, optional_keyword_token};
+
     let start = input;
     let (input, _) = ws_and_notes(input)?;
     let (input, (visibility_span, visibility)) = visibility_prefix(input)?;
-    let (input, _) = tag(&b"connector"[..]).parse(input)?;
-    let (input, _) = ws1(input)?;
-    let (input, is_all) = opt(preceded(tag(&b"all"[..]), ws1)).parse(input)?;
-    // Binary shorthand with no declaration at all: `connector [0..1] transitionLink to [1..*]
-    // trigger;` (`TransitionPerformances.kerml`), `connector a ::> a.x to b;` (KerML class
-    // bodies) -- the leading token is the first *end*, not the connector's name. Tried before
-    // the named/typed declaration so an end name followed by `::>`/`to` is not misread as the
-    // connector's own name.
-    let (after_all_ws, _) = ws_and_notes(input)?;
-    let from_keyword_next = starts_with_keyword(after_all_ws.fragment(), b"from");
-    if let (false, Ok((rest, (from, to)))) = (
-        from_keyword_next,
-        map(
-            (
-                kerml_connector_end,
-                preceded(ws_and_notes, tag(&b"to"[..])),
-                ws1,
-                kerml_connector_end,
-            ),
-            |(from, _, _, to)| (from, to),
-        )
-        .parse(input),
-    ) {
-        let (rest, body) = type_body(rest)?;
-        return Ok((
-            rest,
-            node_from_to(
-                start,
-                rest,
-                crate::ast::KermlConnectorMember {
-                    is_all: is_all.is_some(),
-                    name: None,
-                    specializations: Vec::new(),
-                    multiplicity: None,
-                    multiplicity_modifiers: crate::ast::MultiplicityModifiers::default(),
-                    from: Some(from),
-                    to: Some(to),
-                    body,
-                    membership: Membership::feature(visibility, visibility_span),
-                },
-            ),
-        ));
-    }
-    // Name is optional: the common library shapes are the anonymous `connector :Type` and the
-    // declaration-less `connector (all)? from a to b;`.
-    let (peek, _) = ws_and_notes(input)?;
-    // The keyword spellings of `FeatureSpecialization` are reserved words, so one leading the
-    // declaration means `Identification` was omitted (`connector typed by T from a to b;`).
-    let (input, name_str) = if peek.fragment().starts_with(b":")
-        || peek.fragment().starts_with(b"[")
-        || from_keyword_next
-        || starts_with_any_keyword(
-            peek.fragment(),
-            &[
-                b"typed",
-                b"subsets",
-                b"references",
-                b"crosses",
-                b"redefines",
-            ],
-        ) {
-        (input, None)
+    let (input, member_span) = optional_keyword_token(input, b"member")?;
+    let (input, mut prefix) = crate::parser::feature_prefix::feature_prefix(input)?;
+    let (input, _) = ws_and_notes(input)?;
+    let input = if let FeaturePrefixHead::End { cross, .. } = &mut prefix.head {
+        match crate::parser::span::reference_transaction(input, owned_cross_feature) {
+            Ok((rest, feature)) => {
+                *cross = Some(Box::new(feature));
+                rest
+            }
+            Err(_) => input,
+        }
     } else {
-        let (input, n) = preceded(ws_and_notes, name).parse(input)?;
-        (input, Some(n))
+        input
     };
-    // The rest of `FeatureDeclaration`: `FeatureSpecializationPart` (typing, subsetting,
-    // reference/cross subsetting, redefinition, and multiplicity in any grammatical position).
+    let (input, _) = keyword_token(input, b"connector")?;
+    let (input, all_span) = optional_keyword_token(input, b"all")?;
+    let membership = Membership::feature(visibility, visibility_span);
+
+    // BinaryConnectorDeclaration admits an end pair without a FeatureDeclaration. Only commit
+    // that interpretation after both ends and the TypeBody have parsed successfully.
+    if !starts_with_keyword(input.fragment(), b"from") {
+        if let Ok((rest, (form, body))) =
+            crate::parser::span::reference_transaction(input, |input| {
+                let (input, form) = kerml_connector_binary(input, None)?;
+                let (input, body) = type_body(input)?;
+                Ok((input, (form, body)))
+            })
+        {
+            return Ok((
+                rest,
+                node_from_to(
+                    start,
+                    rest,
+                    KermlConnectorMember {
+                        member_span,
+                        prefix,
+                        is_all: all_span.is_some(),
+                        identification: crate::ast::Identification {
+                            short_name: None,
+                            name: None,
+                        },
+                        specializations: Vec::new(),
+                        multiplicity: None,
+                        multiplicity_modifiers: crate::ast::MultiplicityModifiers::default(),
+                        conjugates: None,
+                        relationship_parts: Vec::new(),
+                        form,
+                        body,
+                        membership,
+                    },
+                ),
+            ));
+        }
+    }
+
+    let (input, identification) = crate::parser::lex::identification_before(
+        input,
+        &[
+            b"typed",
+            b"subsets",
+            b"references",
+            b"crosses",
+            b"redefines",
+            b"ordered",
+            b"nonunique",
+            b"conjugates",
+            b"default",
+            b"from",
+        ],
+    )?;
     let (input, part) = kerml_feature_specialization_part(input)?;
-    // Ends: `from end to end`, or the `from`-less binary shorthand `connector [0..1]
-    // transitionLink to [1..*] trigger;` (`TransitionPerformances.kerml`).
-    let (input, ends) = opt(map(
+    let (input, conjugates) = if part.specializations.is_empty() && part.multiplicity.is_none() {
+        crate::parser::package::kerml_conjugation_part(input)?
+    } else {
+        (input, None)
+    };
+    let (input, relationship_parts) = kerml_feature_relationship_parts(input, None)?;
+    let (input, _) = ws_and_notes(input)?;
+    let (input, form) = if input.fragment().starts_with(b"(") {
+        kerml_connector_nary(input)?
+    } else if let Some((input, from_span)) =
+        crate::parser::occurrence_prefix::slot_keyword(input, b"from")
+    {
+        kerml_connector_binary(input, Some(from_span))?
+    } else {
+        let (input, value) = opt(crate::parser::feature_value::feature_value_part).parse(input)?;
         (
-            preceded(ws_and_notes, tag(&b"from"[..])),
-            kerml_connector_end,
-            preceded(ws_and_notes, tag(&b"to"[..])),
-            kerml_connector_end,
-        ),
-        |(_, from, _, to)| (from, to),
-    ))
-    .parse(input)?;
-    let (from, to) = match ends {
-        Some((from, to)) => (Some(from), Some(to)),
-        None => (None, None),
+            input,
+            KermlConnectorForm::Feature {
+                value: value.map(Box::new),
+            },
+        )
     };
     let (input, body) = type_body(input)?;
     Ok((
@@ -1028,16 +1073,19 @@ fn kerml_connector_member_inner(
         node_from_to(
             start,
             input,
-            crate::ast::KermlConnectorMember {
-                is_all: is_all.is_some(),
-                name: name_str,
+            KermlConnectorMember {
+                member_span,
+                prefix,
+                is_all: all_span.is_some(),
+                identification,
                 specializations: part.specializations,
                 multiplicity: part.multiplicity,
                 multiplicity_modifiers: part.multiplicity_modifiers,
-                from,
-                to,
+                conjugates,
+                relationship_parts,
+                form,
                 body,
-                membership: Membership::feature(visibility, visibility_span),
+                membership,
             },
         ),
     ))
@@ -1049,19 +1097,9 @@ fn kerml_connector_member_inner(
 /// roll those entries back before parsing the end for real.
 fn kerml_binding_decl_head(
     input: Input<'_>,
-) -> IResult<
-    Input<'_>,
-    (
-        crate::ast::DeclarationName,
-        Option<Node<crate::ast::Multiplicity>>,
-    ),
-> {
+) -> IResult<Input<'_>, (crate::ast::DeclarationName, KermlFeatureSpecializationPart)> {
     let (input, declared_name) = preceded(ws_and_notes, name).parse(input)?;
-    let (input, multiplicity) = opt(preceded(
-        ws_and_notes,
-        crate::parser::usage::multiplicity_node,
-    ))
-    .parse(input)?;
+    let (input, part) = kerml_feature_specialization_part(input)?;
     let (next, _) = ws_and_notes(input)?;
     if !(starts_with_keyword(next.fragment(), b"of")
         || next.fragment().starts_with(b"{")
@@ -1072,7 +1110,7 @@ fn kerml_binding_decl_head(
             nom::error::ErrorKind::Tag,
         )));
     }
-    Ok((input, (declared_name, multiplicity)))
+    Ok((input, (declared_name, part)))
 }
 
 fn kerml_binding_end_pair(
@@ -1140,9 +1178,9 @@ fn kerml_binding_member_inner(
     } else {
         (input, None)
     };
-    let (name_str, decl_multiplicity) = match declared {
-        Some((declared_name, multiplicity)) => (Some(declared_name), multiplicity),
-        None => (None, None),
+    let (name_str, part) = match declared {
+        Some((declared_name, part)) => (Some(declared_name), part),
+        None => (None, KermlFeatureSpecializationPart::default()),
     };
     let (next, _) = ws_and_notes(input)?;
     let body_next = next.fragment().starts_with(b"{") || next.fragment().starts_with(b";");
@@ -1167,7 +1205,9 @@ fn kerml_binding_member_inner(
             crate::ast::KermlBindingMember {
                 all_span,
                 name: name_str,
-                multiplicity: decl_multiplicity,
+                specializations: part.specializations,
+                multiplicity: part.multiplicity,
+                multiplicity_modifiers: part.multiplicity_modifiers,
                 inline_ends,
                 body,
                 membership: Membership::feature(visibility, visibility_span),
@@ -1225,15 +1265,17 @@ fn kerml_succession_member_inner(
             };
             let (input, part) = kerml_feature_specialization_part(input)?;
             let (keyword_start, _) = ws_and_notes(input)?;
-            if !starts_with_keyword(keyword_start.fragment(), b"first") {
+            if !starts_with_keyword(keyword_start.fragment(), b"first")
+                && !keyword_start.fragment().starts_with(b";")
+                && !keyword_start.fragment().starts_with(b"{")
+            {
                 return Err(nom::Err::Error(nom::error::Error::new(
                     input,
                     nom::error::ErrorKind::Tag,
                 )));
             }
-            let (input, _) = tag(&b"first"[..]).parse(keyword_start)?;
-            let first_span = crate::parser::span::span_from_to(keyword_start, input);
-            let (input, _) = ws1(input)?;
+            let (input, first_span) =
+                crate::parser::occurrence_prefix::optional_keyword_token(keyword_start, b"first")?;
             Ok((input, (declared_name, part, first_span)))
         })
     })
@@ -1245,7 +1287,7 @@ fn kerml_succession_member_inner(
                 part.multiplicity,
                 part.multiplicity_modifiers,
                 part.specializations,
-                Some(span),
+                span,
             ),
             None => (
                 None,
@@ -1255,16 +1297,26 @@ fn kerml_succession_member_inner(
                 None,
             ),
         };
-    let (input, first) = kerml_connector_end(input)?;
-    let (input, _) = preceded(ws_and_notes, tag(&b"then"[..])).parse(input)?;
-    // A multiplicity may follow the keyword directly: `then[0..1] endShot`.
-    let (input, _) = if input.fragment().starts_with(b"[") {
-        (input, ())
+    let (peek, _) = ws_and_notes(input)?;
+    let (input, inline_ends) = if first_span.is_none()
+        && (peek.fragment().starts_with(b"{") || peek.fragment().starts_with(b";"))
+    {
+        (input, None)
     } else {
-        ws1(input)?
+        let (input, first) = kerml_connector_end(input)?;
+        let (input, then_span) = crate::parser::occurrence_prefix::keyword_token(input, b"then")?;
+        let (input, then) = kerml_connector_end(input)?;
+        (
+            input,
+            Some(crate::ast::KermlSuccessionEnds {
+                first_span,
+                first,
+                then_span,
+                then,
+            }),
+        )
     };
-    let (input, then) = kerml_connector_end(input)?;
-    let (input, _) = preceded(ws_and_notes, tag(&b";"[..])).parse(input)?;
+    let (input, body) = type_body(input)?;
     Ok((
         input,
         node_from_to(
@@ -1276,9 +1328,8 @@ fn kerml_succession_member_inner(
                 multiplicity: decl_multiplicity,
                 multiplicity_modifiers,
                 specializations,
-                first_span,
-                first,
-                then,
+                inline_ends,
+                body,
                 membership: Membership::feature(visibility, visibility_span),
             },
         ),
@@ -1814,6 +1865,7 @@ fn kerml_feature_inner(input: Input<'_>) -> IResult<Input<'_>, Node<crate::ast::
 /// `FeatureSpecialization` alternatives plus the single `MultiplicityPart` that may precede,
 /// interleave, or follow them. Shared by every KerML owner whose `FeatureDeclaration` admits the
 /// part (`KermlFeature`, `KermlConnectorMember`), so the multiplicity positions are read once.
+#[derive(Default)]
 struct KermlFeatureSpecializationPart {
     specializations: Vec<crate::ast::FeatureSpecialization>,
     multiplicity: Option<Node<crate::ast::Multiplicity>>,
@@ -2040,6 +2092,8 @@ fn body_element(
     // arm below; `calc def` is refused by `calc_usage` and reaches the definition arm.
     let (input, elem) = if let Some((next, usage)) = part_usage_member {
         (next, CalcDefBodyElement::PartUsage(Box::new(usage)))
+    } else if let Ok((next, connector)) = kerml_connector_member(input) {
+        (next, CalcDefBodyElement::Connector(Box::new(connector)))
     } else if let Some((next, usage)) =
         (crate::parser::occurrence_prefix::kind_keyword_follows(input, b"calc")
             && !starts_with_keyword(after_visibility, b"calc"))
@@ -2140,6 +2194,15 @@ fn body_element(
             CalcDefBodyElement::Binding(Box::new(n))
         })
         .parse(input)?
+    } else if crate::parser::occurrence_prefix::kind_keyword_pair_follows(
+        input,
+        b"succession",
+        b"flow",
+    ) {
+        map(crate::parser::flow::flow_usage_member, |flow| {
+            CalcDefBodyElement::FlowUsage(Box::new(flow))
+        })
+        .parse(input)?
     } else if starts_with_keyword(after_visibility, b"succession") {
         map(kerml_succession_member, |n| {
             CalcDefBodyElement::Succession(Box::new(n))
@@ -2154,12 +2217,8 @@ fn body_element(
         // four members -- `'flow';`, `a.y;`, `'to';`, `b.x1;` -- with no diagnostic at all.
         //
         // `flow_usage_member` is the parser every SysML sibling scope already dispatches for the
-        // identical surface syntax. Only the `flow` keyword routes here, so its two other
-        // spellings are untouched: `message` is SysML-only (`Message`, SysML BNF 805, which no
-        // KerML `FeatureElement` alternative reaches) and reaches a SysML calculation body one
-        // level earlier through `CALCULATION_ACTION_STARTERS`; `succession flow` (KerML
-        // `SuccessionFlow`, BNF 370/1307) is still claimed by the `succession` arm above, which
-        // is a pre-existing gap this slice does not widen.
+        // identical surface syntax. The KerML `SuccessionFlow` alternative is dispatched
+        // before ordinary successions above. SysML calculations own `message` separately.
         map(crate::parser::flow::flow_usage_member, |n| {
             CalcDefBodyElement::FlowUsage(Box::new(n))
         })

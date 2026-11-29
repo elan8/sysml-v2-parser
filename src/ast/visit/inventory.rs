@@ -1914,7 +1914,7 @@ macro_rules! ast_traversal {
             visitor.visit_span(&$($mutability)? node.span);
             let ConnectionEnd { declared_name, expression, multiplicity, span } = &$($mutability)? node.value;
             if let Some(inner) = declared_name {
-                visitor.visit_declaration_name(&$($mutability)? inner.name);
+                walk_connector_end_name(visitor, inner);
             }
             visitor.visit_expression(expression);
             if let Some(inner) = multiplicity {
@@ -1922,6 +1922,14 @@ macro_rules! ast_traversal {
             }
             visitor.visit_span(span);
             visitor.leave_node(&$($mutability)? node.span);
+        }
+
+        fn walk_connector_end_name<V: $Visitor>(visitor: &mut V, name: &$($mutability)? ConnectorEndName) {
+            visitor.visit_declaration_name(&$($mutability)? name.name);
+            match &$($mutability)? name.operator {
+                InterfaceEndReferenceOperator::Symbol { span }
+                | InterfaceEndReferenceOperator::Keyword { span } => visitor.visit_span(span),
+            }
         }
 
         pub fn walk_filter_member<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<FilterMember>) {
@@ -8453,22 +8461,78 @@ macro_rules! ast_traversal {
         pub fn walk_kerml_connector_end<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<KermlConnectorEnd>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let KermlConnectorEnd { multiplicity, target, references } = &$($mutability)? node.value;
+            let KermlConnectorEnd { multiplicity, declared_name, target } = &$($mutability)? node.value;
             if let Some(inner) = multiplicity {
                 visitor.visit_multiplicity(inner);
             }
-            visitor.visit_qualified_reference(target);
-            if let Some(inner) = references {
-                visitor.visit_qualified_reference(inner);
+            if let Some(inner) = declared_name {
+                walk_connector_end_name(visitor, inner);
             }
+            visitor.visit_qualified_reference(target);
             visitor.leave_node(&$($mutability)? node.span);
         }
 
         pub fn walk_kerml_connector_member<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<KermlConnectorMember>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let KermlConnectorMember { is_all, name, specializations, multiplicity, multiplicity_modifiers, from, to, body, membership } = &$($mutability)? node.value;
+            let KermlConnectorMember { member_span, prefix, is_all, identification, specializations, multiplicity, multiplicity_modifiers, conjugates, relationship_parts, form, body, membership } = &$($mutability)? node.value;
+            visitor.visit_membership(membership);
+            if let Some(span) = member_span {
+                visitor.visit_span(span);
+            }
+            visitor.visit_feature_prefix(prefix);
             let _ = is_all;
+            visitor.visit_identification(identification);
+            for inner in specializations {
+                visitor.visit_feature_specialization(inner);
+            }
+            if let Some(inner) = multiplicity {
+                visitor.visit_multiplicity(inner);
+            }
+            visitor.visit_multiplicity_modifiers(multiplicity_modifiers);
+            if let Some(inner) = conjugates {
+                visitor.visit_conjugation(inner);
+            }
+            for inner in relationship_parts {
+                visitor.visit_feature_relationship_part(inner);
+            }
+            match form {
+                KermlConnectorForm::Feature { value } => {
+                    if let Some(inner) = value {
+                        visitor.visit_feature_value(inner);
+                    }
+                }
+                KermlConnectorForm::Binary { from_span, from, to_span, to } => {
+                    if let Some(span) = from_span {
+                        visitor.visit_span(span);
+                    }
+                    visitor.visit_kerml_connector_end(from);
+                    visitor.visit_span(to_span);
+                    visitor.visit_kerml_connector_end(to);
+                }
+                KermlConnectorForm::Nary { open_span, first, second, remaining, close_span } => {
+                    visitor.visit_span(open_span);
+                    visitor.visit_kerml_connector_end(first);
+                    visitor.visit_span(&$($mutability)? second.comma_span);
+                    visitor.visit_kerml_connector_end(&$($mutability)? second.end);
+                    for end in remaining {
+                        visitor.visit_span(&$($mutability)? end.comma_span);
+                        visitor.visit_kerml_connector_end(&$($mutability)? end.end);
+                    }
+                    visitor.visit_span(close_span);
+                }
+            }
+            visitor.visit_calc_def_body(body);
+            visitor.leave_node(&$($mutability)? node.span);
+        }
+
+        pub fn walk_kerml_binding_member<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<KermlBindingMember>) {
+            visitor.enter_node(&$($mutability)? node.span);
+            visitor.visit_span(&$($mutability)? node.span);
+            let KermlBindingMember { all_span, name, specializations, multiplicity, multiplicity_modifiers, inline_ends, body, membership } = &$($mutability)? node.value;
+            if let Some(inner) = all_span {
+                visitor.visit_span(inner);
+            }
             if let Some(inner) = name {
                 visitor.visit_declaration_name(inner);
             }
@@ -8479,30 +8543,6 @@ macro_rules! ast_traversal {
                 visitor.visit_multiplicity(inner);
             }
             visitor.visit_multiplicity_modifiers(multiplicity_modifiers);
-            if let Some(inner) = from {
-                visitor.visit_kerml_connector_end(inner);
-            }
-            if let Some(inner) = to {
-                visitor.visit_kerml_connector_end(inner);
-            }
-            visitor.visit_calc_def_body(body);
-            visitor.visit_membership(membership);
-            visitor.leave_node(&$($mutability)? node.span);
-        }
-
-        pub fn walk_kerml_binding_member<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<KermlBindingMember>) {
-            visitor.enter_node(&$($mutability)? node.span);
-            visitor.visit_span(&$($mutability)? node.span);
-            let KermlBindingMember { all_span, name, multiplicity, inline_ends, body, membership } = &$($mutability)? node.value;
-            if let Some(inner) = all_span {
-                visitor.visit_span(inner);
-            }
-            if let Some(inner) = name {
-                visitor.visit_declaration_name(inner);
-            }
-            if let Some(inner) = multiplicity {
-                visitor.visit_multiplicity(inner);
-            }
             if let Some(inner) = inline_ends {
                 visitor.visit_kerml_binding_end_pair(inner);
             }
@@ -8527,7 +8567,7 @@ macro_rules! ast_traversal {
         pub fn walk_kerml_succession_member<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<KermlSuccessionMember>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let KermlSuccessionMember { is_all, name, multiplicity, multiplicity_modifiers, specializations, first_span, first, then, membership } = &$($mutability)? node.value;
+            let KermlSuccessionMember { is_all, name, multiplicity, multiplicity_modifiers, specializations, inline_ends, body, membership } = &$($mutability)? node.value;
             let _ = is_all;
             if let Some(inner) = name {
                 visitor.visit_declaration_name(inner);
@@ -8538,12 +8578,16 @@ macro_rules! ast_traversal {
             if let Some(inner) = multiplicity {
                 visitor.visit_multiplicity(inner);
             }
-            if let Some(inner) = first_span {
-                visitor.visit_span(inner);
+            if let Some(ends) = inline_ends {
+                if let Some(span) = &$($mutability)? ends.first_span {
+                    visitor.visit_span(span);
+                }
+                visitor.visit_kerml_connector_end(&$($mutability)? ends.first);
+                visitor.visit_span(&$($mutability)? ends.then_span);
+                visitor.visit_kerml_connector_end(&$($mutability)? ends.then);
             }
-            visitor.visit_kerml_connector_end(first);
-            visitor.visit_kerml_connector_end(then);
             visitor.visit_multiplicity_modifiers(multiplicity_modifiers);
+            visitor.visit_calc_def_body(body);
             visitor.visit_membership(membership);
             visitor.leave_node(&$($mutability)? node.span);
         }
