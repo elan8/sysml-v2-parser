@@ -72,7 +72,7 @@ semantic snapshots, not private Rust field assertions.
 
 ## Robustness tracker (`examples/`, not a conformance gate)
 
-The pinned `sysml/src/examples/` corpus contains **95 files**, with **85 tracked round trips**
+The pinned `sysml/src/examples/` corpus contains **95 files**, with **88 tracked round trips**
 in `EXAMPLES_ROUNDTRIP_PASS`. The remaining files are known gaps, not an acceptance claim. The
 regression scan rejects a lost tracked pass or an unrecorded new pass. Use:
 

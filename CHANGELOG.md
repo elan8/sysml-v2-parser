@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-11-29
+
+This release updates the serialized AST from version **295 to 305**. It completes the
+"Accept all valid SysML v2" milestone: the parser now agrees with the independent reference
+parser on all 403 files of the pinned release corpus. Reference and cross subsettings take one
+target per clause, so comma lists that v0.61.0 accepted are now errors. See the
+[migration guide](docs/MIGRATION_0_62.md) before updating consumers or reusing cached documents.
+
+### Fixed
+
+- Parse nested calculation constraints and dotted `require` and `verify` members, so the official
+  Annex A vehicle example parses and round-trips.
+- Keep an ordinary subsetting beside a reference subsetting on connection ends.
+- Keep member visibility on `fork`, `join`, `merge` and `decide` in action, calculation and case
+  bodies.
+- Accept items, connections, views and other structure usages in state bodies.
+- Accept standalone n-ary `connect` statements with their occurrence prefixes, and round-trip both
+  connector shapes, including a parenthesized list of two ends.
+- Accept nested packages and library packages in action, occurrence, state, requirement and part
+  usage bodies.
+- Accept anonymous KerML feature subsettings and redefinitions followed by further
+  specializations in type bodies.
+- Parse and format the KerML connector, binding and succession forms of the pinned release, with
+  declared end names and authored operator spelling.
+- Accept parts, items, keyword-less redefinitions, shared definitions and usages, variants,
+  imports and source successions in view definitions and usages.
+- Show comments and textual representations in the semantic projection of typed aliases and
+  KerML relationship bodies.
+- Reject comma lists after `references`/`::>` and `crosses`/`=>`, and keep repeated clauses as
+  separate relationships so semantic validation can apply the at-most-one rule (#236).
+
+### Changed
+
+- **Breaking:** `references` and `crosses` fields are `Vec<Node<SingleTargetSubsetting>>`, one
+  entry per authored clause.
+- **Breaking:** connection usages and `connect` statements expose their ends as `ConnectorPart`
+  (`Binary` or `Nary`); `connect` statements gain `prefix` and `membership`.
+- **Breaking:** `KermlConnectorMember` uses `identification` and `form: KermlConnectorForm`, and
+  `KermlConnectorEnd` has `declared_name` instead of `references`. Successions have an optional
+  end pair.
+- **Breaking:** control nodes gain `membership`, `EndDecl` gains `subsets`, and several body enums
+  gain variants for packages, structure usages, constraint usages and view members.
+- Promote three more examples to tracked round trips (88 of 95), and empty the release-corpus
+  parser-oracle ratchet.
+- Add regression snapshots for typed allocation, enumeration and variability syntax, and for
+  keyword-less and directed usage body members.
+
 ## [0.61.0] - 2026-11-19
 
 This release updates the serialized AST from version **293 to 295**. Reference subsettings are

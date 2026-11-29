@@ -2,7 +2,7 @@
 
 This document describes the current recovery architecture after the language-server-oriented recovery improvements.
 
-Current for v0.61.0, AST schema 295. State entry/do/exit subactions own `ActionDefBody`;
+Current for v0.62.0, AST schema 305. State entry/do/exit subactions own `ActionDefBody`;
 malformed members there produce action-body diagnostics while the enclosing state and later
 packages remain intact. Declaration-name and missing-token diagnostics can highlight a narrower
 `diagnostic_span` without changing the source slice used for recovered emission.

@@ -1,7 +1,7 @@
 # SysML v2 parser status and remaining limits
 
-Current for **v0.61.0**, AST schema **295**. Use [CONFORMANCE.md](CONFORMANCE.md) for the
-precise claim layers and [the migration guide](MIGRATION_0_61.md) for consumer changes.
+Current for **v0.62.0**, AST schema **305**. Use [CONFORMANCE.md](CONFORMANCE.md) for the
+precise claim layers and [the migration guide](MIGRATION_0_62.md) for consumer changes.
 
 ## Verified baseline
 
@@ -10,11 +10,12 @@ grammar hash in [conformance-target](conformance-target). The BNF map classifies
 productions as implemented. The strict library gates cover 21 Systems Library files and 94
 standard-library files, requiring zero unexpected diagnostics and unstructured nodes outside the
 two exact pinned library recovery controls described in [CONFORMANCE.md](CONFORMANCE.md). All 56 pinned
-validation models round-trip; 85 of 95 broader examples are tracked round-trip passes.
+validation models round-trip; 88 of 95 broader examples are tracked round-trip passes.
 
 These are explicit corpus and coverage-map results. They do not establish acceptance of every
 legal program or semantic conformance. The [differential oracle](PARSER-ORACLE.md) adds evidence
 from an independent parser and an invalid-model corpus; its disagreements require grammar review.
+On the pinned release corpus the two parsers agree on all 403 files.
 
 ## What changed in v0.58.0
 
@@ -32,9 +33,9 @@ uses the selected SysML or KerML vocabulary.
 
 ## Remaining work
 
-- **Reference/cross subsetting cardinality:** comma lists are still accepted and repeated clauses
-  merge into one relationship. The grammar admits one target per clause; the metamodel limits
-  ownership to at most one of each relationship. See [#236](https://github.com/elan8/sysml-v2-parser/issues/236).
+- **Reference/cross subsetting cardinality:** repeated `references` or `crosses` clauses are kept
+  as separate relationships. The metamodel allows a feature at most one of each; the parser
+  leaves that check to semantic validation.
 - **Grammar combinations and field retention:** a coverage-map classification does not guarantee
   every nesting, prefix and specialization combination. New findings need source-based regression
   snapshots and fixes in the owning production.
