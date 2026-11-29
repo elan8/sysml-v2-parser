@@ -33,6 +33,7 @@ const ATTRIBUTE_BODY_STARTERS: &[&[u8]] = &[
     b":>>",
     b":>",
     b":",
+    b"redefines",
     b"ref",
     b"item",
     b"assert",
