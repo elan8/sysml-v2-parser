@@ -92,8 +92,7 @@ impl ParseContextRef<'_> {
             .ok()
     }
 
-    /// Test-only bridge for resolving an ID against the parser input that allocated it.
-    #[cfg(test)]
+    /// Source span of a reference allocated by this parse.
     pub(crate) fn reference_span(self, id: QualifiedReferenceId) -> Option<Span> {
         self.owner.qualified_references.borrow().reference_span(id)
     }

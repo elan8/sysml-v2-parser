@@ -1558,6 +1558,8 @@ pub struct EndDecl {
     /// *trails* an explicit `: Type` instead of replacing it, e.g. `end p3: P ::> p.p1;`.
     /// `None` when no reference-subsetting clause was written at all.
     pub references: Option<Node<SubsettingRelationship>>,
+    /// Ordinary subsetting (`:>` or `subsets`), independent of reference subsetting.
+    pub subsets: Option<Node<SubsettingRelationship>>,
     /// Optional multiplicity after the type/reference target, e.g. `[1]` in `end hub ::>
     /// mainSwitch[1];` (BNF `DefaultInterfaceEnd`'s `Usage` production carries the same optional
     /// multiplicity every other usage declaration does). `None` when absent.
@@ -1565,7 +1567,7 @@ pub struct EndDecl {
     /// GH-51: `:>>` redefines clause trailing the `: Type` typed form (distinct from
     /// `references`, which models the `::>`/`references` form used *instead* of `:` typing), e.g.
     /// `end source: Anything :>> BinaryLinkObject::source;` (Systems Library `Connections.sysml`).
-    /// `None` when absent or when this end used the `::>`/`references` form instead.
+    /// `None` when no redefinition was written.
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// `crosses` cross-subsetting clause trailing the `: Type` typed form. `None` when absent.
     pub crosses: Option<Node<SubsettingRelationship>>,
@@ -1594,6 +1596,7 @@ impl PartialEq for EndDecl {
             && self.identity == other.identity
             && self.typing == other.typing
             && self.references == other.references
+            && self.subsets == other.subsets
             && self.multiplicity == other.multiplicity
             && self.redefines == other.redefines
             && self.crosses == other.crosses

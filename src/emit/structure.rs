@@ -1102,6 +1102,9 @@ pub(crate) fn emit_end_decl(
     if let Some(references) = &end.references {
         emit_subsetting_clause(w, &references.value)?;
     }
+    if let Some(subsets) = &end.subsets {
+        emit_subsetting_clause(w, &subsets.value)?;
+    }
     if let Some(mult) = &end.multiplicity {
         emit_multiplicity(w, &mult.value)?;
     }

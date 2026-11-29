@@ -3999,7 +3999,7 @@ macro_rules! ast_traversal {
         pub fn walk_end_decl<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<EndDecl>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let EndDecl { ref_prefix, extension_keywords, introducer, short_name, identity, typing, references, multiplicity, redefines, crosses, type_ref_span } = &$($mutability)? node.value;
+            let EndDecl { ref_prefix, extension_keywords, introducer, short_name, identity, typing, references, subsets, multiplicity, redefines, crosses, type_ref_span } = &$($mutability)? node.value;
             visitor.visit_ref_prefix(ref_prefix);
             for inner in extension_keywords {
                 visitor.visit_usage_extension_keyword(inner);
@@ -4011,6 +4011,9 @@ macro_rules! ast_traversal {
                 visitor.visit_typing_relationship(inner);
             }
             if let Some(inner) = references {
+                visitor.visit_subsetting_relationship(inner);
+            }
+            if let Some(inner) = subsets {
                 visitor.visit_subsetting_relationship(inner);
             }
             if let Some(inner) = multiplicity {

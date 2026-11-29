@@ -33,8 +33,7 @@ use crate::parser::feature_value::feature_value_part;
 use crate::parser::lex::{name, qualified_reference, starts_with_keyword, ws1, ws_and_notes};
 use crate::parser::node_from_to;
 use crate::parser::usage::{
-    cross_subsetting, multiplicity_node, redefinition, reference_subsetting, single_target_typing,
-    subsetting, typing_node,
+    feature_usage_header, multiplicity_node, redefinition, single_target_typing, subsetting,
 };
 use crate::parser::with_span;
 use crate::parser::Input;
@@ -109,7 +108,13 @@ pub(crate) fn end_decl(input: Input<'_>) -> IResult<Input<'_>, Node<EndDecl>> {
     let introducer = introducer.unwrap_or(EndDeclIntroducer::Bare);
     let (input, short_name) = crate::parser::lex::short_name_prefix(input)?;
     let (input, _) = ws_and_notes(input)?;
-    let (input, identity) = if input.fragment().starts_with(b":") {
+    let fragment = input.fragment();
+    let (input, identity) = if fragment.starts_with(b":")
+        || fragment.starts_with(b"=>")
+        || crate::parser::lex::starts_with_any_keyword(
+            fragment,
+            &[b"subsets", b"redefines", b"references", b"crosses"],
+        ) {
         // `UsageDeclaration = Identification? FeatureSpecializationPart?`: a specialization
         // operator right after `end` means the end has no label of its own.
         (input, EndIdentity::Anonymous)
@@ -117,120 +122,56 @@ pub(crate) fn end_decl(input: Input<'_>) -> IResult<Input<'_>, Node<EndDecl>> {
         let (input, declaration_name) = name(input)?;
         (input, EndIdentity::Declaration(declaration_name))
     };
-    // GH-53: a multiplicity may also appear right after the name, before the target -- the most
-    // common position for most usage kinds (e.g. `end touchesToo [0..*] item ...` in
-    // `Items.sysml`, `end theCauses [*] occurrence ...` in `CausationConnections.sysml`).
-    let (input, mid_multiplicity) = opt(preceded(ws_and_notes, multiplicity_node)).parse(input)?;
-    let leading_multiplicity = mid_multiplicity.or(leading_multiplicity);
-    // `FeatureSpecializationPart` orders its clauses freely, so a redefinition may lead:
-    // `end :>> source ::> producer.publicationPort;` (`ServerSequenceRealization_2.sysml`).
-    let (input, leading_redefines) = opt(preceded(ws_and_notes, redefinition)).parse(input)?;
-
-    // `::>` / `references` reference subsetting (GH-19): the target is a reference, not a type, so
-    // it's modeled via the same structured `SubsettingRelationship` every other reference-
-    // subsetting clause uses -- not folded into typing like the `:` form below.
-    if let Ok((input, references)) = reference_subsetting(input) {
-        // Trailing multiplicity on the reference target (e.g. `::> mainSwitch[1]`) is parsed the
-        // same way `part_usage_redefines_only`/other subsetting-family callers do: the shared
-        // `reference_subsetting` parser only consumes the qualified target, so any multiplicity
-        // is a separate, subsequent optional parse here (GH-20 real-world example).
-        let (input, trailing_multiplicity) =
-            opt(preceded(ws_and_notes, multiplicity_node)).parse(input)?;
-        let (input, _) = preceded(ws_and_notes, tag(&b";"[..])).parse(input)?;
-        let type_ref_span = references.value.span;
-        return Ok((
-            input,
-            node_from_to(
-                start,
-                input,
-                EndDecl {
-                    ref_prefix: ref_prefix.clone(),
-                    extension_keywords: extension_keywords.clone(),
-                    introducer,
-                    short_name,
-                    identity,
-                    typing: None,
-                    references: Some(references),
-                    multiplicity: trailing_multiplicity.or(leading_multiplicity),
-                    redefines: leading_redefines,
-                    crosses: None,
-                    type_ref_span: Some(type_ref_span),
-                },
-            ),
-        ));
-    }
-
-    // A bare `end ref source;` (Systems Library `Ports.sysml`) declares the end by name only --
-    // no typing, no reference subsetting, no nested usage. Every branch above and below requires
-    // one of those, so the member had no path at all.
+    // A declared end uses the same FeatureSpecializationPart as a reference usage. Keep the
+    // reference target (::>) and ordinary subsets (:>) on their distinct relationships.
+    let (input, header) = feature_usage_header(input)?;
+    if header.subsetting_value.is_some()
+        || header.intersects.is_some()
+        || header.multiplicity_modifiers.is_authored()
+        || header
+            .references
+            .as_ref()
+            .is_some_and(|clause| clause.value.target.len() != 1)
+        || header
+            .crosses
+            .as_ref()
+            .is_some_and(|clause| clause.value.target.len() != 1)
     {
-        let (after_ws, _) = ws_and_notes(input)?;
-        if after_ws.fragment().starts_with(b";") {
-            let (rest, _) = tag(&b";"[..]).parse(after_ws)?;
-            return Ok((
-                rest,
-                node_from_to(
-                    start,
-                    rest,
-                    EndDecl {
-                        ref_prefix: ref_prefix.clone(),
-                        extension_keywords: extension_keywords.clone(),
-                        introducer,
-                        short_name,
-                        identity,
-                        typing: None,
-                        references: None,
-                        multiplicity: leading_multiplicity,
-                        redefines: leading_redefines,
-                        crosses: None,
-                        type_ref_span: None,
-                    },
-                ),
-            ));
-        }
+        return Err(nom::Err::Error(nom::error::Error::new(
+            input,
+            nom::error::ErrorKind::Verify,
+        )));
     }
-    let (input, _) = preceded(ws_and_notes, tag(&b":"[..])).parse(input)?;
-    let (input, (tilde, (type_ref_span, type_reference))) = preceded(
-        ws_and_notes,
-        (opt(tag(&b"~"[..])), with_span(qualified_reference)),
-    )
-    .parse(input)?;
-    let typing = Some(typing_node(
-        type_ref_span,
-        tilde.is_some(),
-        vec![type_reference],
-        crate::ast::TypingSpelling::Operator,
-    ));
-    let (input, trailing_multiplicity) =
-        opt(preceded(ws_and_notes, multiplicity_node)).parse(input)?;
-    // GH-51: `:>>` redefines may trail the typed form, e.g. `end source: Anything :>>
-    // BinaryLinkObject::source;` (Systems Library `Connections.sysml`) -- distinct from the
-    // `::>`/`references` form used *instead* of `:` typing above.
-    let (input, redefines) = opt(preceded(ws_and_notes, redefinition)).parse(input)?;
-    // `::>`/`references` may trail the typed form, in addition to (not instead of) the `:` type.
-    // This is distinct from the `::>`-instead-of-typing branch above.
-    let (input, trailing_references) =
-        opt(preceded(ws_and_notes, reference_subsetting)).parse(input)?;
-    // `crosses` may also trail the typed form.
-    let (input, crosses) = opt(preceded(ws_and_notes, cross_subsetting)).parse(input)?;
     let (input, _) = preceded(ws_and_notes, tag(&b";"[..])).parse(input)?;
+    let type_ref_span = header
+        .typing
+        .as_ref()
+        .and_then(|typing| typing.value.target.first())
+        .and_then(|target| input.extra.reference_span(*target))
+        .or_else(|| {
+            header
+                .references
+                .as_ref()
+                .map(|references| references.value.span)
+        });
     Ok((
         input,
         node_from_to(
             start,
             input,
             EndDecl {
-                ref_prefix: ref_prefix.clone(),
-                extension_keywords: extension_keywords.clone(),
+                ref_prefix,
+                extension_keywords,
                 introducer,
                 short_name,
                 identity,
-                typing,
-                references: trailing_references,
-                multiplicity: trailing_multiplicity.or(leading_multiplicity),
-                redefines: leading_redefines.or(redefines),
-                crosses,
-                type_ref_span: Some(type_ref_span),
+                typing: header.typing,
+                references: header.references,
+                subsets: header.subsets,
+                multiplicity: header.multiplicity.or(leading_multiplicity),
+                redefines: header.redefines,
+                crosses: header.crosses,
+                type_ref_span,
             },
         ),
     ))
