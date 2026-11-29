@@ -102,6 +102,7 @@ payloads!(
     ConnectionDefBodyElement,
     ConnectionEnd,
     ConnectionUsageMember,
+    ConnectorPart,
     ConstraintDef,
     ConstraintDefBodyElement,
     ConstraintUsage,

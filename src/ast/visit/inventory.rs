@@ -2859,7 +2859,7 @@ macro_rules! ast_traversal {
         pub fn walk_connection_usage_member<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<ConnectionUsageMember>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let ConnectionUsageMember { prefix, name, short_name, typing, multiplicity, multiplicity_modifiers, subsets, redefines, references, crosses, intersects, value, connect_from, connect_to, connect_extra_ends, body, membership } = &$($mutability)? node.value;
+            let ConnectionUsageMember { prefix, name, short_name, typing, multiplicity, multiplicity_modifiers, subsets, redefines, references, crosses, intersects, value, connector, body, membership } = &$($mutability)? node.value;
             visitor.visit_occurrence_usage_prefix(prefix);
             if let Some(inner) = name {
                 visitor.visit_declaration_name(inner);
@@ -2896,14 +2896,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = value {
                 visitor.visit_feature_value(inner);
             }
-            if let Some(inner) = connect_from {
-                visitor.visit_connection_end(inner);
-            }
-            if let Some(inner) = connect_to {
-                visitor.visit_connection_end(inner);
-            }
-            for inner in connect_extra_ends {
-                visitor.visit_connection_end(inner);
+            if let Some(inner) = connector {
+                walk_connector_part(visitor, inner);
             }
             visitor.visit_connection_def_body(body);
             visitor.visit_membership(membership);
@@ -3888,26 +3882,11 @@ macro_rules! ast_traversal {
         pub fn walk_connect_stmt<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<ConnectStmt>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let ConnectStmt { from, to, extra_ends, body } = &$($mutability)? node.value;
-            visitor.visit_connection_end(from);
-            visitor.visit_connection_end(to);
-            for inner in extra_ends {
-                visitor.visit_connection_end(inner);
-            }
-            match body {
-                PartUsageBody::Semicolon { semicolon_span } => {
-                    visitor.visit_body_semicolon(semicolon_span);
-                    visitor.visit_span(semicolon_span);
-                }
-                PartUsageBody::Brace { open_span, elements, close } => {
-                    visitor.visit_body_braces(open_span, elements, close);
-                    visitor.visit_span(open_span);
-                    for inner in elements {
-                        visitor.visit_part_usage_body_element(inner);
-                    }
-                    visitor.visit_body_close(close);
-                }
-            }
+            let ConnectStmt { prefix, connector, membership, body } = &$($mutability)? node.value;
+            visitor.visit_membership(membership);
+            visitor.visit_occurrence_usage_prefix(prefix);
+            walk_connector_part(visitor, connector);
+            walk_part_usage_body(visitor, body);
             visitor.leave_node(&$($mutability)? node.span);
         }
 
@@ -5071,9 +5050,10 @@ macro_rules! ast_traversal {
         pub fn walk_connect<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<Connect>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let Connect { from, to, body, subsets, redefines } = &$($mutability)? node.value;
-            visitor.visit_connection_end(from);
-            visitor.visit_connection_end(to);
+            let Connect { prefix, connector, membership, body, subsets, redefines } = &$($mutability)? node.value;
+            visitor.visit_membership(membership);
+            visitor.visit_occurrence_usage_prefix(prefix);
+            walk_connector_part(visitor, connector);
             walk_part_usage_body(visitor, body);
             if let Some(inner) = subsets {
                 visitor.visit_subsetting_relationship(inner);
@@ -5082,6 +5062,22 @@ macro_rules! ast_traversal {
                 visitor.visit_subsetting_relationship(inner);
             }
             visitor.leave_node(&$($mutability)? node.span);
+        }
+
+        fn walk_connector_part<V: $Visitor>(visitor: &mut V, part: &$($mutability)? ConnectorPart) {
+            match part {
+                ConnectorPart::Binary { from, to } => {
+                    visitor.visit_connection_end(from);
+                    visitor.visit_connection_end(to);
+                }
+                ConnectorPart::Nary { first, second, remaining } => {
+                    visitor.visit_connection_end(first);
+                    visitor.visit_connection_end(second);
+                    for end in remaining {
+                        visitor.visit_connection_end(end);
+                    }
+                }
+            }
         }
 
         pub fn walk_binding_connector_usage<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<BindingConnectorUsage>) {

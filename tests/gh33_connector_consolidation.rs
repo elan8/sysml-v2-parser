@@ -94,9 +94,9 @@ fn conjugated_end_type_works_in_both_connection_and_interface_defs() {
 
 /// Both `connection def` and `interface def` `connect` statements accept per-endpoint
 /// multiplicity (§6 G24, `connect [0..1] a to [1] b;`). Before GH-33, `interface.rs`'s
-/// `connect_ends` lacked this entirely -- only `connection.rs`'s had it, with no BNF basis for
+/// connector parser lacked this entirely -- only `connection.rs`'s had it, with no BNF basis for
 /// restricting it to connections only (`ConnectorPart`/`InterfacePart` share the same
-/// `ConnectorEnd`/`InterfaceEnd` grammar). Both now go through `connector::connect_ends`.
+/// `ConnectorEnd`/`InterfaceEnd` grammar). Both use `connector::connector_part`.
 #[test]
 fn per_endpoint_multiplicity_on_connect_works_in_both_connection_and_interface_defs() {
     let input = "package P {\npart def A;\npart def B;\nconnection def C { end a : A; end b : B; connect [1] a to [1] b; }\ninterface def I { end a : A; end b : B; connect [1] a to [1] b; }\n}";
@@ -123,8 +123,11 @@ fn per_endpoint_multiplicity_on_connect_works_in_both_connection_and_interface_d
             _ => None,
         })
         .expect("expected connect stmt in connection def");
-    assert!(connect_stmt.from.value.multiplicity.is_some());
-    assert!(connect_stmt.to.value.multiplicity.is_some());
+    let sysml_v2_parser::ConnectorPart::Binary { from, to } = &connect_stmt.connector else {
+        panic!("expected binary connector");
+    };
+    assert!(from.value.multiplicity.is_some());
+    assert!(to.value.multiplicity.is_some());
 
     let interface = elements
         .iter()
@@ -147,6 +150,9 @@ fn per_endpoint_multiplicity_on_connect_works_in_both_connection_and_interface_d
             _ => None,
         })
         .expect("expected connect stmt in interface def");
-    assert!(connect_stmt.from.value.multiplicity.is_some());
-    assert!(connect_stmt.to.value.multiplicity.is_some());
+    let sysml_v2_parser::ConnectorPart::Binary { from, to } = &connect_stmt.connector else {
+        panic!("expected binary connector");
+    };
+    assert!(from.value.multiplicity.is_some());
+    assert!(to.value.multiplicity.is_some());
 }

@@ -42,6 +42,10 @@ document-local IDs: resolve them with `ParsedDocument::qualified_reference`. Wit
 feature, the document serializes as one envelope carrying `PARSE_AST_VERSION`, and deserializing
 validates it and rejects a version mismatch.
 
+Read the `connector` field of a connection usage or standalone `connect` to inspect its
+`ConnectorPart`. The `Binary` variant uses `to`, and the `Nary` variant uses parentheses and
+commas, including when the list contains exactly two ends.
+
 ## Conformance
 
 The grammar is pinned in [`docs/conformance-target`](docs/conformance-target) and exposed as

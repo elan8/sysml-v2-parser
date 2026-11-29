@@ -121,6 +121,7 @@ const EXAMPLES_ROUNDTRIP_PASS: &[&str] = &[
     "Arrowhead Framework Example/AHFProfileLib.sysml",
     "Camera Example/Camera.sysml",
     "Camera Example/PictureTaking.sysml",
+    "Cause and Effect Examples/CauseAndEffectExample.sysml",
     // Promoted by the connection-usage prefix migration: `#multicausation connection` is a usage
     // owning its prefix metadata, so it no longer round-trips as an invented `connection def`.
     "Cause and Effect Examples/MedicalDeviceFailure.sysml",
@@ -165,6 +166,7 @@ const EXAMPLES_ROUNDTRIP_PASS: &[&str] = &[
     "Simple Tests/CalculationTest.sysml",
     "Simple Tests/ControlNodeTest.sysml",
     "Simple Tests/CommentTest.sysml",
+    "Simple Tests/ConnectionTest.sysml",
     // ConjugationTest is intentionally not a required pass: its `end port` connection/interface
     // members are accepted by the sibling Pilot grammar but not by the pinned 2026-04 textual BNF.
     // The parser retains those members as exact recovery nodes instead of silently dropping the

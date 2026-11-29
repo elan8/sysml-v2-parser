@@ -938,10 +938,10 @@ pub(crate) fn emit_connect(
     path: &str,
     connect: &Connect,
 ) -> Result<(), EmitError> {
+    emit_visibility(w, connect.membership.visibility);
+    emit_occurrence_usage_prefix(w, path, &connect.prefix)?;
     w.push_str("connect ");
-    emit_connection_end(w, &connect.from.value)?;
-    w.push_str(" to ");
-    emit_connection_end(w, &connect.to.value)?;
+    emit_connector_part(w, &connect.connector)?;
     // The brace form used to abort emission with `OpacityKind::OpaqueConnectBrace`, because the
     // body kept no members to write. It is a `UsageBody` now, so it writes like any other.
     emit_part_usage_body(w, path, &connect.body)?;
@@ -970,6 +970,33 @@ fn emit_connection_end(w: &mut EmitWriter<'_>, end: &ConnectionEnd) -> Result<()
         }
     }
     emit_expression(w, &end.expression.value)
+}
+
+fn emit_connector_part(
+    w: &mut EmitWriter<'_>,
+    part: &crate::ast::ConnectorPart,
+) -> Result<(), EmitError> {
+    match part {
+        crate::ast::ConnectorPart::Binary { from, to } => {
+            emit_connection_end(w, &from.value)?;
+            w.push_str(" to ");
+            emit_connection_end(w, &to.value)
+        }
+        crate::ast::ConnectorPart::Nary {
+            first,
+            second,
+            remaining,
+        } => {
+            w.push_char('(');
+            emit_connection_end(w, &first.value)?;
+            for end in std::iter::once(second).chain(remaining) {
+                w.push_str(", ");
+                emit_connection_end(w, &end.value)?;
+            }
+            w.push_char(')');
+            Ok(())
+        }
+    }
 }
 
 pub(crate) fn emit_interface_def(
@@ -1125,25 +1152,10 @@ fn emit_connect_stmt(
     path: &str,
     stmt: &ConnectStmt,
 ) -> Result<(), EmitError> {
+    emit_visibility(w, stmt.membership.visibility);
+    emit_occurrence_usage_prefix(w, path, &stmt.prefix)?;
     w.push_str("connect ");
-    emit_connection_end(w, &stmt.from.value)?;
-    if stmt.extra_ends.is_empty() {
-        w.push_str(" to ");
-        emit_connection_end(w, &stmt.to.value)?;
-    } else {
-        // N-ary form: connect (a, b, c, ...)
-        // Keep a conservative unsupported until a fixture needs it.
-        let _ = path;
-        return w.unsupported(path, "n-ary ConnectStmt");
-    }
-    emit_connect_stmt_body(w, path, stmt)
-}
-
-fn emit_connect_stmt_body(
-    w: &mut EmitWriter<'_>,
-    path: &str,
-    stmt: &ConnectStmt,
-) -> Result<(), EmitError> {
+    emit_connector_part(w, &stmt.connector)?;
     emit_part_usage_body(w, path, &stmt.body)
 }
 
@@ -2414,14 +2426,9 @@ pub(crate) fn emit_connection_usage(
             emit_feature_value(w, value)?;
         }
     }
-    if let (Some(from), Some(to)) = (&usage.connect_from, &usage.connect_to) {
-        if !usage.connect_extra_ends.is_empty() {
-            return w.unsupported(path, "n-ary connection usage");
-        }
+    if let Some(connector) = &usage.connector {
         w.push_str(" connect ");
-        emit_connection_end(w, &from.value)?;
-        w.push_str(" to ");
-        emit_connection_end(w, &to.value)?;
+        emit_connector_part(w, connector)?;
     }
     emit_connection_def_body(w, path, &usage.body)
 }
