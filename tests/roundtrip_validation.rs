@@ -211,6 +211,7 @@ const EXAMPLES_ROUNDTRIP_PASS: &[&str] = &[
     "Metadata Examples/RiskMetadataExample.sysml",
     "Requirements Examples/VehicleRequirementDerivation.sysml",
     "Timeslice and Snapshot Examples/TimeVaryingAttribute.sysml",
+    "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml",
     "Vehicle Example/VehicleUsages.sysml",
     "Vehicle Example/VehicleDefinitions.sysml",
     // Promoted by the KerML declaration-grammar work (see ServerSequenceModelOutside above).
