@@ -481,6 +481,10 @@ pub(crate) fn emit_action_def_body_element(
         ActionDefBodyElement::CalcUsage(c) => super::view::emit_calc_usage(w, path, &c.value),
         ActionDefBodyElement::ActionDef(d) => emit_action_def(w, path, &d.value),
         ActionDefBodyElement::VariantUsage(v) => structure::emit_variant_usage(w, path, &v.value),
+        ActionDefBodyElement::Package(member) => super::root::emit_package(w, path, &member.value),
+        ActionDefBodyElement::LibraryPackage(member) => {
+            super::root::emit_library_package(w, path, &member.value)
+        }
         ActionDefBodyElement::Annotating(member) => {
             super::root::emit_annotating_member(w, path, member)
         }
@@ -627,6 +631,12 @@ pub(crate) fn emit_action_usage_body_element(
         }
         ActionUsageBodyElement::CalcUsage(c) => super::view::emit_calc_usage(w, path, &c.value),
         ActionUsageBodyElement::ActionDef(d) => emit_action_def(w, path, &d.value),
+        ActionUsageBodyElement::Package(member) => {
+            super::root::emit_package(w, path, &member.value)
+        }
+        ActionUsageBodyElement::LibraryPackage(member) => {
+            super::root::emit_library_package(w, path, &member.value)
+        }
         ActionUsageBodyElement::Annotating(member) => {
             super::root::emit_annotating_member(w, path, member)
         }
@@ -1097,6 +1107,10 @@ fn emit_state_def_body_element(
         }
         StateDefBodyElement::Error(error) => w.push_recovery_span(path, &error.span),
         StateDefBodyElement::InOutDecl(d) => emit_inout_decl(w, path, &d.value),
+        StateDefBodyElement::Package(member) => super::root::emit_package(w, path, &member.value),
+        StateDefBodyElement::LibraryPackage(member) => {
+            super::root::emit_library_package(w, path, &member.value)
+        }
         StateDefBodyElement::Annotating(member) => {
             super::root::emit_annotating_member(w, path, member)
         }
@@ -1922,6 +1936,12 @@ pub(crate) fn emit_occurrence_body_element(
             super::structure::emit_extended_usage(w, path, &member.value)
         }
         crate::ast::OccurrenceBodyElement::Error(error) => w.push_recovery_span(path, &error.span),
+        crate::ast::OccurrenceBodyElement::Package(member) => {
+            super::root::emit_package(w, path, &member.value)
+        }
+        crate::ast::OccurrenceBodyElement::LibraryPackage(member) => {
+            super::root::emit_library_package(w, path, &member.value)
+        }
         crate::ast::OccurrenceBodyElement::Annotating(member) => {
             super::root::emit_annotating_member(w, path, member)
         }

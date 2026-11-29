@@ -3278,6 +3278,8 @@ macro_rules! ast_traversal {
                 PartUsageBodyElement::Error(field_0) => {
                     visitor.visit_parse_error_node(field_0);
                 }
+                PartUsageBodyElement::Package(member) => visitor.visit_package(member),
+                PartUsageBodyElement::LibraryPackage(member) => visitor.visit_library_package(member),
                 PartUsageBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }
@@ -4734,6 +4736,8 @@ macro_rules! ast_traversal {
                 OccurrenceBodyElement::Error(field_0) => {
                     visitor.visit_parse_error_node(field_0);
                 }
+                OccurrenceBodyElement::Package(member) => visitor.visit_package(member),
+                OccurrenceBodyElement::LibraryPackage(member) => visitor.visit_library_package(member),
                 OccurrenceBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }
@@ -5217,6 +5221,8 @@ macro_rules! ast_traversal {
                 ActionDefBodyElement::InOutDecl(field_0) => {
                     visitor.visit_in_out_decl(field_0);
                 }
+                ActionDefBodyElement::Package(member) => visitor.visit_package(member),
+                ActionDefBodyElement::LibraryPackage(member) => visitor.visit_library_package(member),
                 ActionDefBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }
@@ -5694,6 +5700,8 @@ macro_rules! ast_traversal {
                 ActionUsageBodyElement::Import(field_0) => {
                     visitor.visit_import(field_0);
                 }
+                ActionUsageBodyElement::Package(member) => visitor.visit_package(member),
+                ActionUsageBodyElement::LibraryPackage(member) => visitor.visit_library_package(member),
                 ActionUsageBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }
@@ -6231,6 +6239,8 @@ macro_rules! ast_traversal {
                 StateDefBodyElement::Error(field_0) => {
                     visitor.visit_parse_error_node(field_0);
                 }
+                StateDefBodyElement::Package(member) => visitor.visit_package(member),
+                StateDefBodyElement::LibraryPackage(member) => visitor.visit_library_package(member),
                 StateDefBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }
@@ -6544,6 +6554,8 @@ macro_rules! ast_traversal {
                 RequirementDefBodyElement::Frame(field_0) => {
                     visitor.visit_frame_member(field_0);
                 }
+                RequirementDefBodyElement::Package(member) => visitor.visit_package(member),
+                RequirementDefBodyElement::LibraryPackage(member) => visitor.visit_library_package(member),
                 RequirementDefBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }

@@ -949,6 +949,14 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_satisfy_requirement_usage(&usage.value)?;
                         }
+                        RequirementDefBodyElement::Package(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_package(&member.value)?;
+                        }
+                        RequirementDefBodyElement::LibraryPackage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_library_package(&member.value)?;
+                        }
                         RequirementDefBodyElement::Annotating(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_annotating_member(member)?;
@@ -1457,6 +1465,14 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         StateDefBodyElement::Error(error) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_malformed(&error.value, &element.span)?;
+                        }
+                        StateDefBodyElement::Package(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_package(&member.value)?;
+                        }
+                        StateDefBodyElement::LibraryPackage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_library_package(&member.value)?;
                         }
                         StateDefBodyElement::Annotating(member) => {
                             self.write_item_prefix(&mut first)?;
@@ -3453,6 +3469,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 write_span(self.writer, span)?;
                 self.writer.write_char(')')
             }
+            ActionDefBodyElement::Package(member) => self.write_package(&member.value),
+            ActionDefBodyElement::LibraryPackage(member) => {
+                self.write_library_package(&member.value)
+            }
             ActionDefBodyElement::Annotating(member) => self.write_annotating_member(member),
             ActionDefBodyElement::MetadataKeywordUsage(usage) => {
                 self.write_metadata_keyword_usage(&usage.value)
@@ -4388,6 +4408,14 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_import(&import.value)?;
                         }
+                        super::ActionUsageBodyElement::Package(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_package(&member.value)?;
+                        }
+                        super::ActionUsageBodyElement::LibraryPackage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_library_package(&member.value)?;
+                        }
                         super::ActionUsageBodyElement::Annotating(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_annotating_member(member)?;
@@ -4596,6 +4624,14 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         super::PartUsageBodyElement::Error(error) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_malformed(&error.value, &element.span)?;
+                        }
+                        super::PartUsageBodyElement::Package(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_package(&member.value)?;
+                        }
+                        super::PartUsageBodyElement::LibraryPackage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_library_package(&member.value)?;
                         }
                         super::PartUsageBodyElement::Annotating(member) => {
                             self.write_item_prefix(&mut first)?;
@@ -6134,6 +6170,14 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             super::OccurrenceBodyElement::Error(error) => {
                 self.write_item_prefix(first)?;
                 self.write_malformed(&error.value, &element.span)
+            }
+            super::OccurrenceBodyElement::Package(member) => {
+                self.write_item_prefix(first)?;
+                self.write_package(&member.value)
+            }
+            super::OccurrenceBodyElement::LibraryPackage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_library_package(&member.value)
             }
             super::OccurrenceBodyElement::Annotating(member) => {
                 self.write_item_prefix(first)?;

@@ -535,6 +535,10 @@ fn emit_part_usage_body_element(
         PartUsageBodyElement::KermlClassifier(n) => {
             super::root::emit_kerml_classifier_decl(w, path, &n.value)
         }
+        PartUsageBodyElement::Package(member) => super::root::emit_package(w, path, &member.value),
+        PartUsageBodyElement::LibraryPackage(member) => {
+            super::root::emit_library_package(w, path, &member.value)
+        }
         PartUsageBodyElement::Annotating(member) => {
             super::root::emit_annotating_member(w, path, member)
         }

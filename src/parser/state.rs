@@ -502,6 +502,13 @@ fn state_structure_member(input: Input<'_>) -> IResult<Input<'_>, StateDefBodyEl
 }
 
 fn state_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<StateDefBodyElement>> {
+    if let Ok(member) = crate::parser::package::definition_package_member(
+        input,
+        StateDefBodyElement::Package,
+        StateDefBodyElement::LibraryPackage,
+    ) {
+        return Ok(member);
+    }
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_definition(input) {
         return Ok((
             next,

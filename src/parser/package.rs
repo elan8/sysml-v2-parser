@@ -184,6 +184,29 @@ fn package_inner(input: Input<'_>) -> IResult<Input<'_>, Node<Package>> {
     ))
 }
 
+/// The package alternatives of SysML `DefinitionMember`. Package parsers own the member
+/// visibility; each enclosing body retains its own other member alternatives.
+pub(crate) fn definition_package_member<T>(
+    input: Input<'_>,
+    mut package: impl FnMut(Box<Node<Package>>) -> T,
+    mut library: impl FnMut(Box<Node<LibraryPackage>>) -> T,
+) -> IResult<Input<'_>, Node<T>> {
+    let start = input;
+    let (input, _) = ws_and_notes(input)?;
+    if crate::parser::body::starts_bare_comment(input) {
+        return Err(nom::Err::Error(nom::error::Error::new(
+            input,
+            nom::error::ErrorKind::Tag,
+        )));
+    }
+    let (input, member) = alt((
+        map(package_, |member| package(Box::new(member))),
+        map(library_package_, |member| library(Box::new(member))),
+    ))
+    .parse(input)?;
+    Ok((input, node_from_to(start, input, member)))
+}
+
 /// KerML namespace Identification NamespaceBody
 fn namespace_decl(input: Input<'_>) -> IResult<Input<'_>, Node<NamespaceDecl>> {
     // Speculated at member starts it does not own; refuse by lookahead before entering an

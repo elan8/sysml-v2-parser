@@ -176,6 +176,12 @@ pub(crate) const PORT_BODY_STARTERS: &[&[u8]] = &[
 ];
 
 pub(crate) const REQUIREMENT_BODY_STARTERS: &[&[u8]] = &[
+    b"package",
+    b"library",
+    b"standard",
+    b"private",
+    b"protected",
+    b"public",
     b"#",
     b"@",
     // See `PART_BODY_STARTERS`: the two optional prefixes of `SatisfyRequirementUsage` are FIRST
@@ -231,6 +237,9 @@ pub(crate) const REQUIREMENT_BODY_STARTERS: &[&[u8]] = &[
 
 #[allow(dead_code)]
 pub(crate) const STATE_BODY_STARTERS: &[&[u8]] = &[
+    b"package",
+    b"library",
+    b"standard",
     b"#",
     b"@",
     b"accept",
