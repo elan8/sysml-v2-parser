@@ -657,7 +657,6 @@ impl QualifiedReferenceArenaBuilder {
         self.arena.segments.truncate(checkpoint.segments);
     }
 
-    #[cfg(test)]
     pub(crate) fn reference_span(&self, id: QualifiedReferenceId) -> Option<Span> {
         self.arena
             .references

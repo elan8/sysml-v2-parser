@@ -5396,6 +5396,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_str(") ")?;
         self.write_optional_subsetting("references", end.references.as_ref())?;
         self.writer.write_char(' ')?;
+        if let Some(subsets) = &end.subsets {
+            self.write_optional_subsetting("subsets", Some(subsets))?;
+            self.writer.write_char(' ')?;
+        }
         self.writer.write_str("(multiplicity ")?;
         self.write_multiplicity_clause(end.multiplicity.as_ref())?;
         self.writer.write_str(") ")?;
