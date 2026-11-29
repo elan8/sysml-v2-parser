@@ -40,6 +40,6 @@ package Unclosed {
     (reference r2 (scope relative) (span (offset 122) (line 3) (column 33) (len 1)) (segments (segment 0 (token "C") (name "C") (separator none) (span (offset 122) (line 3) (column 33) (len 1)))))
     (reference r3 (scope relative) (span (offset 136) (line 3) (column 47) (len 1)) (segments (segment 0 (token "D") (name "D") (separator none) (span (offset 136) (line 3) (column 47) (len 1)))))
   )
-  (root (package (visibility none) (name "Unclosed") (body brace (unterminated) (kerml-relationship (keyword subtype) (declaration-keyword true) (source (ref r0)) (target (ref r1))) (kerml-relationship (keyword subtype) (declaration-keyword true) (source (ref r2)) (target (ref r3))))))
+  (root (package (visibility none) (name "Unclosed") (body brace (unterminated) (kerml-relationship (keyword subtype) (declaration-keyword true) (source (ref r0)) (target (ref r1)) (body brace (doc (name none) (short-name none) (locale none) (body (span (offset 77) (line 2) (column 59) (len 8)) (normalized "closed "))))) (kerml-relationship (keyword subtype) (declaration-keyword true) (source (ref r2)) (target (ref r3)) (body brace (unterminated) (doc (name none) (short-name none) (locale none) (body (span (offset 154) (line 4) (column 15) (len 6)) (normalized "open "))))))))
 )
 ~~~

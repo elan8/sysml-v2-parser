@@ -3841,23 +3841,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.write_optional_name(definition.identification.name)?;
         self.writer.write_str(") (target ")?;
         self.write_reference(definition.target)?;
-        self.writer.write_str(") (body ")?;
-        match &definition.body {
-            super::AliasBody::Semicolon { .. } => self.writer.write_str("semicolon")?,
-            super::AliasBody::Brace {
-                elements, close, ..
-            } => {
-                self.writer.write_str("brace ")?;
-                match close {
-                    BodyClose::Authored { .. } => {}
-                    BodyClose::MissingAtEndOfInput { .. } => {
-                        self.writer.write_str("(unterminated) ")?
-                    }
-                }
-                write!(self.writer, "(element-count {})", elements.len())?;
-            }
-        }
-        self.writer.write_str("))")
+        self.writer.write_str(") ")?;
+        self.write_relationship_body(&definition.body)?;
+        self.writer.write_char(')')
     }
 
     fn write_connection_definition(&mut self, definition: &super::ConnectionDef) -> io::Result<()> {
@@ -7847,7 +7833,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.write_reference(relationship.source)?;
         self.writer.write_str(") (target ")?;
         self.write_reference(relationship.target)?;
-        self.writer.write_str("))")
+        self.writer.write_str(") ")?;
+        self.write_relationship_body(&relationship.body)?;
+        self.writer.write_char(')')
     }
 
     fn write_package_element(
