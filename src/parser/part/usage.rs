@@ -83,9 +83,16 @@ fn part_usage_inner(input: Input<'_>) -> IResult<Input<'_>, Node<PartUsage>> {
     let (input, mut header) = crate::parser::usage::feature_usage_header(input)?;
     let (input, value) = opt(preceded(ws_and_notes, usage_value_part)).parse(input)?;
     let (input, body) = part_usage_body(input)?;
-    // Retain the established body-trailing specialization spelling used by the Apollo corpus.
-    // Every relationship uses the same target merge as the declaration's shared clause parser.
-    let (input, trailing) = specialization_clauses(input)?;
+    // The Apollo compatibility spelling follows a brace body. A semicolon ends this
+    // declaration, so a following `:>>` or `:>` begins a sibling.
+    let (input, trailing) = if matches!(body, crate::ast::Body::Brace { .. }) {
+        specialization_clauses(input)?
+    } else {
+        (
+            input,
+            crate::parser::usage::SpecializationClauses::default(),
+        )
+    };
     let input = if trailing.had_any {
         let (input, _) = preceded(ws_and_notes, tag(&b";"[..])).parse(input)?;
         if let Some((relationship, value)) = trailing.subsets {

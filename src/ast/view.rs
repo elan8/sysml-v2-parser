@@ -428,6 +428,9 @@ pub type ViewDefBody = Body<ViewDefBodyElement>;
 pub enum ViewDefBodyElement {
     /// AttributeUsage admitted through DefinitionBodyItem (SysML 8.2.2.26).
     AttributeUsage(Node<crate::ast::AttributeUsage>),
+    PartUsage(Box<Node<crate::ast::PartUsage>>),
+    ItemUsage(Node<crate::ast::ItemUsage>),
+    DefaultReferenceUsage(Box<Node<crate::ast::DefaultReferenceUsage>>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 
@@ -636,6 +639,9 @@ pub type ViewBody = Body<ViewBodyElement>;
 pub enum ViewBodyElement {
     /// AttributeUsage admitted through DefinitionBodyItem (SysML 8.2.2.26).
     AttributeUsage(Node<crate::ast::AttributeUsage>),
+    PartUsage(Box<Node<crate::ast::PartUsage>>),
+    ItemUsage(Node<crate::ast::ItemUsage>),
+    DefaultReferenceUsage(Box<Node<crate::ast::DefaultReferenceUsage>>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 

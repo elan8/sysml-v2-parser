@@ -1159,6 +1159,18 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_malformed(&error.value, &element.span)?;
                         }
+                        ViewBodyElement::PartUsage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_part_usage(&member.value)?;
+                        }
+                        ViewBodyElement::ItemUsage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_item_usage(&member.value)?;
+                        }
+                        ViewBodyElement::DefaultReferenceUsage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_default_reference_usage(&member.value)?;
+                        }
                         ViewBodyElement::Annotating(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_annotating_member(member)?;
@@ -6737,6 +6749,18 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         super::ViewDefBodyElement::Error(error) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_malformed(&error.value, &element.span)?;
+                        }
+                        super::ViewDefBodyElement::PartUsage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_part_usage(&member.value)?;
+                        }
+                        super::ViewDefBodyElement::ItemUsage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_item_usage(&member.value)?;
+                        }
+                        super::ViewDefBodyElement::DefaultReferenceUsage(member) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_default_reference_usage(&member.value)?;
                         }
                         super::ViewDefBodyElement::Annotating(member) => {
                             self.write_item_prefix(&mut first)?;

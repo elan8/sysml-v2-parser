@@ -76,6 +76,13 @@ fn view_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<ViewDefBod
             crate::parser::body::annotating_member,
             ViewDefBodyElement::Annotating,
         ),
+        map(crate::parser::part::part_usage, |part| {
+            ViewDefBodyElement::PartUsage(Box::new(part))
+        }),
+        map(
+            crate::parser::item::item_usage,
+            ViewDefBodyElement::ItemUsage,
+        ),
         // Both `#` productions: the `ExtendedUsage` member spelling (which owns a `;`/`{}`
         // body) is tried before the `PrefixMetadataMember` spelling, which owns no body and
         // leaves the prefixed declaration for the next member iteration.
@@ -104,6 +111,9 @@ fn view_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<ViewDefBod
         map(view_usage, ViewDefBodyElement::ViewUsage),
         map(crate::parser::requirement::satisfy, |n| {
             ViewDefBodyElement::Satisfy(Box::new(n))
+        }),
+        map(crate::parser::attribute::default_reference_usage, |usage| {
+            ViewDefBodyElement::DefaultReferenceUsage(Box::new(usage))
         }),
     ))
     .parse(input)?;
@@ -492,6 +502,10 @@ fn view_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<ViewBodyElemen
             crate::parser::body::annotating_member,
             ViewBodyElement::Annotating,
         ),
+        map(crate::parser::part::part_usage, |part| {
+            ViewBodyElement::PartUsage(Box::new(part))
+        }),
+        map(crate::parser::item::item_usage, ViewBodyElement::ItemUsage),
         map(crate::parser::connector::ref_decl, ViewBodyElement::RefDecl),
         map(crate::parser::alias::alias_def, ViewBodyElement::AliasDef),
         map(view_filter_member, ViewBodyElement::Filter),
@@ -503,6 +517,9 @@ fn view_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<ViewBodyElemen
         // production, dispatched here through the same parser every other body scope uses.
         map(crate::parser::requirement::satisfy, |n| {
             ViewBodyElement::Satisfy(Box::new(n))
+        }),
+        map(crate::parser::attribute::default_reference_usage, |usage| {
+            ViewBodyElement::DefaultReferenceUsage(Box::new(usage))
         }),
     ))
     .parse(input)?;
