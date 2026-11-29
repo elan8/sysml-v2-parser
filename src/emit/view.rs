@@ -436,6 +436,9 @@ pub(crate) fn emit_kerml_feature(
         }
         w.push_declaration_name(&format!("{path}/name"), name)?;
     }
+    if head.is_empty() && feature.name.is_none() && feature.short_name.is_none() {
+        w.begin_anonymous_declaration();
+    }
     emit_feature_specializations(w, &feature.specializations)?;
     if let Some(multiplicity) = &feature.multiplicity {
         emit_multiplicity(w, &multiplicity.value)?;

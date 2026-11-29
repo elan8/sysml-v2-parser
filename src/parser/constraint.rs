@@ -1695,6 +1695,7 @@ pub(crate) fn kerml_feature(
         if !STARTERS
             .iter()
             .any(|keyword| starts_with_keyword(fragment, keyword))
+            && !is_bare_kerml_redefinition(cursor)
         {
             return Err(nom::Err::Error(nom::error::Error::new(
                 input,
@@ -1703,6 +1704,11 @@ pub(crate) fn kerml_feature(
         }
     }
     crate::parser::span::reference_transaction(input, kerml_feature_inner)
+}
+
+fn is_bare_kerml_redefinition(input: Input<'_>) -> bool {
+    input.extra.name_language() == crate::ast::NameLanguage::Kerml
+        && starts_with_keyword(input.fragment(), b"redefines")
 }
 
 fn kerml_feature_inner(input: Input<'_>) -> IResult<Input<'_>, Node<crate::ast::KermlFeature>> {
@@ -1732,59 +1738,38 @@ fn kerml_feature_inner(input: Input<'_>) -> IResult<Input<'_>, Node<crate::ast::
     // `portion redefines portionOfLife = (that as Occurrence).portionOfLife;`
     // (`Occurrences.kerml`).
     let (input, kind) = feature_kind_keyword(input);
-    if kind.is_none() && !had_prefix {
+    let bare_redefinition = is_bare_kerml_redefinition(input);
+    if kind.is_none() && !had_prefix && !bare_redefinition {
         return Err(nom::Err::Error(nom::error::Error::new(
             input,
             nom::error::ErrorKind::Tag,
         )));
     }
     let (input, is_all) = opt(preceded(tag(&b"all"[..]), ws1)).parse(input)?;
-    // Leading redefinition may replace the name: `portion feature redefines spaceBoundary [1];`.
-    let (input, leading_redefines) = opt(preceded(ws_and_notes, redefinition)).parse(input)?;
-    // The name itself is also optional when a specialization/typing/multiplicity/body follows
-    // directly: `step :> monitor.startObservation { ... }`, `private composite step : add
-    // { ... }` (`Observation.kerml`, `SequenceFunctions.kerml`).
-    // `FeatureIdentification = '<' declaredShortName = NAME '>' ( declaredName = NAME )? |
-    // declaredName = NAME` (KerML 8.2.4.3.1).
-    let (input, short_name) = if leading_redefines.is_some() {
-        (input, None)
-    } else {
-        let (peek, _) = ws_and_notes(input)?;
-        if peek.fragment().starts_with(b"<") {
-            crate::parser::lex::short_name_prefix(peek)?
-        } else {
-            (input, None)
-        }
-    };
-    let (input, name_str) = if leading_redefines.is_some() {
-        (input, None)
-    } else {
-        let (peek, _) = ws_and_notes(input)?;
-        if peek.fragment().starts_with(b":")
-            || peek.fragment().starts_with(b"[")
-            || peek.fragment().starts_with(b"{")
-            || (short_name.is_some()
-                && (peek.fragment().starts_with(b";")
-                    || peek.fragment().starts_with(b"=")
-                    || peek.fragment().starts_with(b"~")))
-        {
-            (input, None)
-        } else {
-            let (input, n) = preceded(ws_and_notes, name).parse(input)?;
-            (input, Some(n))
-        }
-    };
+    // `FeatureDeclaration` allows a specialization or conjugation without an identification.
+    let (input, identification) = crate::parser::lex::identification_before(
+        input,
+        &[
+            b"typed",
+            b"subsets",
+            b"references",
+            b"crosses",
+            b"redefines",
+            b"ordered",
+            b"nonunique",
+            b"conjugates",
+            b"default",
+        ],
+    )?;
     let (input, part) = kerml_feature_specialization_part(input)?;
-    let mut specializations =
-        Vec::with_capacity(usize::from(leading_redefines.is_some()) + part.specializations.len());
-    if let Some(relationship) = leading_redefines {
-        specializations.push(crate::ast::FeatureSpecialization::Redefinition(
-            relationship,
-        ));
+    if bare_redefinition && part.specializations.is_empty() {
+        return Err(nom::Err::Error(nom::error::Error::new(
+            input,
+            nom::error::ErrorKind::Tag,
+        )));
     }
-    specializations.extend(part.specializations);
     // `FeatureDeclaration` takes a `ConjugationPart` instead of a `FeatureSpecializationPart`.
-    let (input, conjugates) = if specializations.is_empty() && part.multiplicity.is_none() {
+    let (input, conjugates) = if part.specializations.is_empty() && part.multiplicity.is_none() {
         crate::parser::package::kerml_conjugation_part(input)?
     } else {
         (input, None)
@@ -1810,9 +1795,9 @@ fn kerml_feature_inner(input: Input<'_>) -> IResult<Input<'_>, Node<crate::ast::
                 prefix,
                 kind,
                 is_all: is_all.is_some(),
-                short_name,
-                name: name_str,
-                specializations,
+                short_name: identification.short_name,
+                name: identification.name,
+                specializations: part.specializations,
                 multiplicity: part.multiplicity,
                 multiplicity_modifiers: part.multiplicity_modifiers,
                 conjugates,
@@ -2182,6 +2167,11 @@ fn body_element(
     } else if starts_with_keyword(after_visibility, b"attribute") {
         map(crate::parser::attribute::attribute_usage, |n| {
             CalcDefBodyElement::AttributeUsage(Box::new(n))
+        })
+        .parse(input)?
+    } else if is_bare_kerml_redefinition(after_visibility_input) {
+        map(kerml_feature, |feature| {
+            CalcDefBodyElement::KermlFeature(Box::new(feature))
         })
         .parse(input)?
     } else if starts_with_keyword(after_visibility, b"redefines") {
