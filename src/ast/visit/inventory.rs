@@ -5935,7 +5935,8 @@ macro_rules! ast_traversal {
         pub fn walk_merge_stmt<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<MergeStmt>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let MergeStmt { prefix, declaration, body } = &$($mutability)? node.value;
+            let MergeStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
+            visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
             match declaration {
                 ControlNodeDeclaration::Anonymous => {}
@@ -5948,7 +5949,8 @@ macro_rules! ast_traversal {
         pub fn walk_decision_stmt<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<DecisionStmt>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let DecisionStmt { prefix, declaration, body } = &$($mutability)? node.value;
+            let DecisionStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
+            visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
             match declaration {
                 ControlNodeDeclaration::Anonymous => {}
@@ -5961,7 +5963,8 @@ macro_rules! ast_traversal {
         pub fn walk_join_stmt<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<JoinStmt>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let JoinStmt { prefix, declaration, body } = &$($mutability)? node.value;
+            let JoinStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
+            visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
             match declaration {
                 ControlNodeDeclaration::Anonymous => {}
@@ -5974,7 +5977,8 @@ macro_rules! ast_traversal {
         pub fn walk_fork_stmt<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<ForkStmt>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let ForkStmt { prefix, declaration, body } = &$($mutability)? node.value;
+            let ForkStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
+            visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
             match declaration {
                 ControlNodeDeclaration::Anonymous => {}
