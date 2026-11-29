@@ -5293,6 +5293,9 @@ macro_rules! ast_traversal {
                 ActionDefBodyElement::AssertConstraint(field_0) => {
                     visitor.visit_assert_constraint_member(field_0);
                 }
+                ActionDefBodyElement::ConstraintUsage(field_0) => {
+                    visitor.visit_constraint_usage(&$($mutability)? **field_0);
+                }
                 ActionDefBodyElement::OccurrenceUsage(field_0) => {
                     visitor.visit_occurrence_usage(&$($mutability)? **field_0);
                 }
@@ -6675,7 +6678,7 @@ macro_rules! ast_traversal {
         pub fn walk_verify_requirement_member<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<VerifyRequirementMember>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let VerifyRequirementMember { explicit_requirement_keyword, requirement, target, redefines } = &$($mutability)? node.value;
+            let VerifyRequirementMember { explicit_requirement_keyword, requirement, target, redefines, body } = &$($mutability)? node.value;
             let _ = explicit_requirement_keyword;
             if let Some(inner) = requirement {
                 visitor.visit_requirement_usage(inner);
@@ -6685,6 +6688,9 @@ macro_rules! ast_traversal {
             }
             if let Some(inner) = redefines {
                 visitor.visit_qualified_reference(inner);
+            }
+            if let Some(inner) = body {
+                visitor.visit_requirement_def_body(&$($mutability)? **inner);
             }
             visitor.leave_node(&$($mutability)? node.span);
         }

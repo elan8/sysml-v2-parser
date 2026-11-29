@@ -455,9 +455,9 @@ fn verify_requirement_inner(input: Input<'_>) -> IResult<Input<'_>, Node<VerifyR
     let start = input;
     let (input, _) = preceded(ws_and_notes, tag(&b"verify"[..])).parse(input)?;
     let (input, _) = ws1(input)?;
-    let (input, member) = if let Ok((input, _)) =
-        tag::<_, _, nom::error::Error<Input>>(&b"requirement"[..]).parse(input)
-    {
+    let (input, _) = ws_and_notes(input)?;
+    let (input, member) = if starts_with_keyword(input.fragment(), b"requirement") {
+        let (input, _) = tag(&b"requirement"[..]).parse(input)?;
         let (input, requirement) = parse_requirement_usage_payload(input)?;
         (
             input,
@@ -466,41 +466,28 @@ fn verify_requirement_inner(input: Input<'_>) -> IResult<Input<'_>, Node<VerifyR
                 requirement: Some(node_from_to(start, input, requirement)),
                 target: None,
                 redefines: None,
+                body: None,
             },
         )
     } else {
-        // `OwnedReferenceSubsetting = [QualifiedName] | OwnedFeatureChain` (SysML textual BNF
-        // `RequirementVerificationUsage`): a reference with typed `::` and `.` separators, not
-        // an expression. `qualified_reference` refuses `.`, so `verify rss.recoverFromStall;`
-        // used to fall through to `recovered_requirement_body_element`.
         let (input, target) = crate::parser::lex::reference_path(input)?;
         let (input, _) = ws_and_notes(input)?;
-        if input.fragment().starts_with(b":>>") {
-            let (input, _) = tag(&b":>>"[..]).parse(input)?;
-            let (input, redefines) =
-                preceded(ws_and_notes, crate::parser::lex::reference_path).parse(input)?;
-            let (input, _) = preceded(ws_and_notes, tag(&b";"[..])).parse(input)?;
-            (
-                input,
-                VerifyRequirementMember {
-                    explicit_requirement_keyword: false,
-                    requirement: None,
-                    target: Some(target),
-                    redefines: Some(redefines),
-                },
-            )
-        } else {
-            let (input, _) = preceded(ws_and_notes, tag(&b";"[..])).parse(input)?;
-            (
-                input,
-                VerifyRequirementMember {
-                    explicit_requirement_keyword: false,
-                    requirement: None,
-                    target: Some(target),
-                    redefines: None,
-                },
-            )
-        }
+        let (input, redefines) = opt(preceded(
+            tag(&b":>>"[..]),
+            preceded(ws_and_notes, crate::parser::lex::reference_path),
+        ))
+        .parse(input)?;
+        let (input, body) = requirement_def_body(input)?;
+        (
+            input,
+            VerifyRequirementMember {
+                explicit_requirement_keyword: false,
+                requirement: None,
+                target: Some(target),
+                redefines,
+                body: Some(Box::new(body)),
+            },
+        )
     };
     Ok((input, node_from_to(start, input, member)))
 }
@@ -890,7 +877,7 @@ pub(crate) fn require_constraint(input: Input<'_>) -> IResult<Input<'_>, Node<Re
         let (input, n) = name(input)?;
         (input, Some(n), None)
     } else {
-        let (input, reference) = qualified_reference(input)?;
+        let (input, reference) = crate::parser::lex::reference_path(input)?;
         (input, None, Some(reference))
     };
     // `ConstraintUsageDeclaration` is an ordinary `UsageDeclaration`, so the declared form may

@@ -717,10 +717,15 @@ fn calculation_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<CalcDef
     let action_peek = visibility_prefix(peek)
         .map(|(rest, _)| rest)
         .unwrap_or(peek);
-    if crate::parser::lex::starts_with_any_keyword(
-        action_peek.fragment(),
-        crate::parser::lex::CALCULATION_ACTION_STARTERS,
-    ) || prefixed_control_node_follows(peek)
+    // Asserted constraints already have a separate arm in the calculation body.
+    let is_constraint = !starts_with_keyword(action_peek.fragment(), b"assert")
+        && crate::parser::occurrence_prefix::kind_keyword_follows(peek, b"constraint");
+    if is_constraint
+        || crate::parser::lex::starts_with_any_keyword(
+            action_peek.fragment(),
+            crate::parser::lex::CALCULATION_ACTION_STARTERS,
+        )
+        || prefixed_control_node_follows(peek)
         || crate::parser::occurrence_prefix::hash_extension_follows(peek)
     {
         let start = input;
@@ -744,7 +749,9 @@ fn calculation_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<CalcDef
             // begun and rejected a malformed relationship, preserve the error for calculation
             // body recovery instead of letting the keyword-less feature fallback shred it into
             // separate `ref` and name expressions.
-            Err(error) if starts_with_keyword(action_peek.fragment(), b"ref") => return Err(error),
+            Err(error) if is_constraint || starts_with_keyword(action_peek.fragment(), b"ref") => {
+                return Err(error);
+            }
             Err(_) => {}
         }
     }

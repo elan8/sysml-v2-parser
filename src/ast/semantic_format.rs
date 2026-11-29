@@ -3478,6 +3478,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             ActionDefBodyElement::AssertConstraint(_constraint) => {
                 self.writer.write_str("(assert-constraint)")
             }
+            ActionDefBodyElement::ConstraintUsage(constraint) => {
+                self.write_constraint_usage(&constraint.value)
+            }
             ActionDefBodyElement::OccurrenceUsage(occurrence) => {
                 self.writer.write_str("(occurrence-usage ")?;
                 self.write_occurrence_usage_prefix(&occurrence.value.prefix)?;
@@ -6733,7 +6736,12 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         } else {
             self.writer.write_str("none")?;
         }
-        self.writer.write_str("))")
+        self.writer.write_char(')')?;
+        if let Some(body) = &member.body {
+            self.writer.write_char(' ')?;
+            self.write_requirement_body(body)?;
+        }
+        self.writer.write_char(')')
     }
 
     fn write_rendering_usage_body(&mut self, body: &super::RenderingUsageBody) -> io::Result<()> {

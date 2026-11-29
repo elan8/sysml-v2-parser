@@ -35,16 +35,14 @@ fn test_parse_vehicle_annex_a_example_does_not_crash() {
     let input = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("read fixture {}: {}", path.display(), e));
 
-    // The crash regression: parsing this file must return normally (with a partial AST plus
-    // diagnostics for any unsupported constructs), never abort the process.
+    // The test uses the default stack and requires a complete parse of the pinned model.
     let result = parse_with_diagnostics(&input);
 
-    for error in &result.errors {
-        eprintln!(
-            "[line={:?}, col={:?}, code={:?}] {}",
-            error.line, error.column, error.code, error.message
-        );
-    }
+    assert!(
+        result.errors.is_empty(),
+        "the Annex A model should parse without recovery: {:#?}",
+        result.errors
+    );
 
     assert_eq!(
         result.document.root.elements.len(),
@@ -58,8 +56,4 @@ fn test_parse_vehicle_annex_a_example_does_not_crash() {
         ),
         "expected the single top-level element to be the `SimpleVehicleModel` package"
     );
-
-    // Diagnostics, including explicit UnsupportedGrammarForm nodes, are covered by the semantic
-    // snapshot corpus. This regression guards normal return and recovered top-level shape; a
-    // numeric diagnostic ceiling would conflate newly visible unsupported syntax with breakage.
 }

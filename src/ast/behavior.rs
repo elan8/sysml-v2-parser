@@ -114,6 +114,8 @@ pub enum ActionDefBodyElement {
     ItemUsage(Node<crate::ast::ItemUsage>),
     /// `assert constraint` via `BehaviorUsageMember` / `AssertConstraintUsage` (GH-13).
     AssertConstraint(Node<crate::ast::AssertConstraintMember>),
+    /// Constraint usage admitted through the calculation and action body grammar.
+    ConstraintUsage(Box<Node<crate::ast::ConstraintUsage>>),
     /// `snapshot` / portion usage via `StructureUsageMember` → `PortionUsage` (GH-13).
     OccurrenceUsage(Box<Node<crate::ast::OccurrenceUsage>>),
     Assign(Node<AssignStmt>),
