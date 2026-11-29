@@ -72,6 +72,10 @@ fn connection_def_body_element(
             node_from_to(start, next, ConnectionDefBodyElement::EndDecl(member)),
         ));
     }
+    if let Ok((next, member)) = connect_stmt(input) {
+        let elem = ConnectionDefBodyElement::ConnectStmt(member);
+        return Ok((next, node_from_to(start, next, elem)));
+    }
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_usage(input) {
         return Ok((
             next,
@@ -85,7 +89,6 @@ fn connection_def_body_element(
 
     let (input, elem) = alt((
         map(ref_decl, ConnectionDefBodyElement::RefDecl),
-        map(connect_stmt, ConnectionDefBodyElement::ConnectStmt),
         map(
             crate::parser::body::annotating_member,
             ConnectionDefBodyElement::Annotating,

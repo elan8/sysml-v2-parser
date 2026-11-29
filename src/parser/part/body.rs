@@ -233,6 +233,10 @@ fn part_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<PartDefBod
     // production in this scope would otherwise claim first; see
     // `occurrence_prefix::starts_contended_prefix`.
     if crate::parser::occurrence_prefix::starts_contended_prefix(start) {
+        if let Ok((next, connect)) = connect_(start) {
+            let elem = PartDefBodyElement::Connect(connect);
+            return Ok((next, node_from_to(start, next, elem)));
+        }
         // `ConnectionUsage`/`ConnectionDefinition` own their `#tag` and `ref` prefixes too
         // (`#derivation connection : D { … }`); see `planning/connection-usage-prefix-matrix.md`.
         if crate::parser::occurrence_prefix::kind_keyword_follows(start, b"connection") {
@@ -568,15 +572,11 @@ fn connection_usage_member_inner(
     ))
     .parse(input)?;
     // `( 'connect' ConnectorPart )?`: `connection link : Link connect a to b;`.
-    let (input, connect) = opt(preceded(
+    let (input, connector) = opt(preceded(
         preceded(ws_and_notes, tag(&b"connect"[..])),
-        preceded(ws1, connect_ends),
+        connector_part,
     ))
     .parse(input)?;
-    let (connect_from, connect_to, connect_extra_ends) = match connect {
-        Some((from, to, extra)) => (Some(from), Some(to), extra),
-        None => (None, None, Vec::new()),
-    };
     let (input, body) = connection_member_body(input)?;
     // Retained compatibility, not BNF: a `:>`/`:>>` clause *after* the body, terminated by `;`
     // (`connection : CapabilityToGoalDerivation { … } :> capabilityToGoals;` in the Apollo 11
@@ -641,9 +641,7 @@ fn connection_usage_member_inner(
                 crosses: clauses.crosses,
                 intersects: clauses.intersects,
                 value,
-                connect_from,
-                connect_to,
-                connect_extra_ends,
+                connector,
                 body,
                 membership: crate::ast::Membership::feature(visibility, visibility_span),
             },

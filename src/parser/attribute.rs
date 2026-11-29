@@ -1785,15 +1785,12 @@ mod attribute_body_tests {
     #[test]
     fn attribute_body_accepts_metadata_tag_prefixing_a_connect() {
         let (rest, node) = attribute_body_element(input("#prevention connect a to b;"))
-            .expect("prefix-form metadata tag");
-        // Only the tag is consumed -- up to the end of its reference, not past the
-        // whitespace after it, so the node span covers `#prevention` and nothing else. The
-        // prefixed connect is left for the next element.
-        assert_eq!(rest.fragment(), b" connect a to b;");
-        assert!(matches!(
-            node.value,
-            AttributeBodyElement::MetadataKeywordUsage(_)
-        ));
+            .expect("standalone connection with prefix metadata");
+        assert!(rest.fragment().is_empty());
+        let AttributeBodyElement::Connect(connect) = node.value else {
+            panic!("expected standalone connection");
+        };
+        assert_eq!(connect.value.prefix.extension_keywords.len(), 1);
     }
 
     #[test]

@@ -313,11 +313,7 @@ pub struct ConnectionUsageMember {
     pub value: Option<Node<crate::ast::FeatureValue>>,
     /// Optional inline `connect from to to (, extra)*` clause: `connection name : Type connect a
     /// to b;`. `None` for a plain `connection name : Type;` declaration.
-    pub connect_from: Option<Node<ConnectionEnd>>,
-    pub connect_to: Option<Node<ConnectionEnd>>,
-    /// Additional ends beyond `connect_from`/`connect_to`, from the n-ary
-    /// `connect (a, b, c, ...)` form. Always empty when `connect_from` is `None`.
-    pub connect_extra_ends: Vec<Node<ConnectionEnd>>,
+    pub connector: Option<ConnectorPart>,
     pub body: ConnectionDefBody,
     /// Ownership/visibility/kind wrapper, `kind` always
     /// [`crate::ast::MembershipKind::FeatureMembership`].
@@ -1419,11 +1415,9 @@ pub enum PortBodyElement {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ConnectStmt {
-    pub from: Node<ConnectionEnd>,
-    pub to: Node<ConnectionEnd>,
-    /// Additional ends beyond `from`/`to` from the parenthesized n-ary form; empty for the
-    /// ordinary binary `from ... to ...` form.
-    pub extra_ends: Vec<Node<ConnectionEnd>>,
+    pub prefix: crate::ast::OccurrenceUsagePrefix,
+    pub connector: ConnectorPart,
+    pub membership: Membership,
     /// `ConnectionUsage = OccurrenceUsagePrefix ( … | 'connect' ConnectorPart ) UsageBody`, and
     /// `UsageBody = DefinitionBody`, so this body owns the whole usage member set -- not only the
     /// annotating subset a `RelationshipBody` allows.
@@ -2424,14 +2418,31 @@ pub enum InterfaceUsageBodyElement {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Connect {
-    pub from: Node<ConnectionEnd>,
-    pub to: Node<ConnectionEnd>,
+    pub prefix: crate::ast::OccurrenceUsagePrefix,
+    pub connector: ConnectorPart,
+    pub membership: Membership,
     /// `UsageBody = DefinitionBody`, so this body owns the whole usage member set. It was a
     /// `ConnectBody` marker (`Semicolon | Brace`, no delimiter spans) whose brace form was parsed
     /// by `advance_to_closing_brace` and kept nothing at all.
     pub body: PartUsageBody,
     pub subsets: Option<Node<SubsettingRelationship>>,
     pub redefines: Option<Node<SubsettingRelationship>>,
+}
+
+/// `ConnectorPart`: either two ends separated by `to`, or a parenthesized list of at
+/// least two ends. Parentheses remain significant when the list has exactly two ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum ConnectorPart {
+    Binary {
+        from: Node<ConnectionEnd>,
+        to: Node<ConnectionEnd>,
+    },
+    Nary {
+        first: Node<ConnectionEnd>,
+        second: Node<ConnectionEnd>,
+        remaining: Vec<Node<ConnectionEnd>>,
+    },
 }
 
 /// Package-level `BindingConnectorAsUsage` (BNF §8.2.2.13.2), the keyword-less sibling of

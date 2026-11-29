@@ -2023,6 +2023,16 @@ pub(crate) fn package_body_element(
     // general reference path before the analysis dispatcher. A failed attempt rolls its arena
     // work back and leaves the existing RefDecl priority untouched for every other `ref` kind.
     if crate::parser::occurrence_prefix::starts_contended_prefix(input) {
+        if let Ok((next, connect)) = crate::parser::part::connect_(input) {
+            return Ok((
+                next,
+                Box::new(node_from_to(
+                    start,
+                    next,
+                    PackageBodyElement::Connect(connect),
+                )),
+            ));
+        }
         // `ConnectionUsage`/`ConnectionDefinition` own their `#tag` and `ref` prefixes
         // (`#derivation connection d { … }`, `#multicausation connection def M { … }`); see
         // `planning/connection-usage-prefix-matrix.md`.
@@ -2453,9 +2463,10 @@ mod tests {
             Some(&b"link"[..])
         );
         assert!(usage.value.typing.is_some());
-        assert!(usage.value.connect_from.is_some());
-        assert!(usage.value.connect_to.is_some());
-        assert!(usage.value.connect_extra_ends.is_empty());
+        assert!(matches!(
+            usage.value.connector,
+            Some(crate::ast::ConnectorPart::Binary { .. })
+        ));
     }
 
     #[test]
@@ -2467,7 +2478,10 @@ mod tests {
         let PackageBodyElement::ConnectionUsage(usage) = node.value else {
             panic!("expected ConnectionUsage, got {:?}", node.value);
         };
-        assert_eq!(usage.value.connect_extra_ends.len(), 1);
+        assert!(matches!(
+            usage.value.connector,
+            Some(crate::ast::ConnectorPart::Nary { remaining, .. }) if remaining.len() == 1
+        ));
     }
 
     #[test]

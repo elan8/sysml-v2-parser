@@ -26,7 +26,8 @@
 //! explicit, visible choice at each call site instead of an accidental omission.
 
 use crate::ast::{
-    ConnectStmt, ConnectionEnd, EndDecl, EndDeclIntroducer, EndIdentity, Node, RefDecl,
+    ConnectStmt, ConnectionEnd, ConnectorPart, EndDecl, EndDeclIntroducer, EndIdentity, Node,
+    RefDecl,
 };
 use crate::parser::expr::path_expression;
 use crate::parser::feature_value::feature_value_part;
@@ -469,31 +470,24 @@ fn connector_end(input: Input<'_>) -> IResult<Input<'_>, Node<ConnectionEnd>> {
     ))
 }
 
-/// `(from, to, extra_ends)` for a parsed connect statement.
-pub(crate) type ConnectEnds = (
-    Node<ConnectionEnd>,
-    Node<ConnectionEnd>,
-    Vec<Node<ConnectionEnd>>,
-);
-
-/// Connect ends: the n-ary `'(' end (',' end)+ ')'` form (`NaryConnectorPart`/`NaryInterfacePart`
-/// -- structurally identical), or the ordinary binary `from ... to ...` form, with §6 G24
-/// per-endpoint multiplicity on the binary form. Returns `(from, to, extra_ends)`.
-pub(crate) fn connect_ends(input: Input<'_>) -> IResult<Input<'_>, ConnectEnds> {
+/// The pinned grammar's binary or parenthesized `ConnectorPart`.
+pub(crate) fn connector_part(input: Input<'_>) -> IResult<Input<'_>, ConnectorPart> {
     alt((
         map(
             (
                 preceded(ws_and_notes, tag(&b"("[..])),
                 connector_end,
-                nom::multi::many1(preceded(
+                preceded(preceded(ws_and_notes, tag(&b","[..])), connector_end),
+                nom::multi::many0(preceded(
                     preceded(ws_and_notes, tag(&b","[..])),
                     connector_end,
                 )),
                 preceded(ws_and_notes, tag(&b")"[..])),
             ),
-            |(_, first, mut rest, _)| {
-                let to = rest.remove(0);
-                (first, to, rest)
+            |(_, first, second, remaining, _)| ConnectorPart::Nary {
+                first,
+                second,
+                remaining,
             },
         ),
         map(
@@ -503,7 +497,7 @@ pub(crate) fn connect_ends(input: Input<'_>) -> IResult<Input<'_>, ConnectEnds> 
                 preceded(ws_and_notes, tag(&b"to"[..])),
                 connector_end,
             ),
-            |(from, _, to)| (from, to, Vec::new()),
+            |(from, _, to)| ConnectorPart::Binary { from, to },
         ),
     ))
     .parse(input)
@@ -511,27 +505,33 @@ pub(crate) fn connect_ends(input: Input<'_>) -> IResult<Input<'_>, ConnectEnds> 
 
 /// Connect statement: `connect` from `to` to body, or `connect` `(` a `,` b (`,` c)* `)` body.
 pub(crate) fn connect_stmt(input: Input<'_>) -> IResult<Input<'_>, Node<ConnectStmt>> {
-    let start = input;
-    let (input, _) = ws_and_notes(input)?;
-    let (input, _) = tag(&b"connect"[..]).parse(input)?;
-    let (input, _) = ws1(input)?;
-    let (input, (from_expr, to_expr, extra_ends)) = connect_ends(input)?;
-    // `UsageBody = DefinitionBody`; `ref_body` is the parser for that member set (`RefBody`
-    // and `PartUsageBody` are the same `Body<PartUsageBodyElement>`).
-    let (input, body) = crate::parser::part::ref_body(input)?;
-    Ok((
-        input,
-        node_from_to(
-            start,
+    if !crate::parser::occurrence_prefix::kind_keyword_follows(input, b"connect") {
+        return Err(nom::Err::Error(nom::error::Error::new(
             input,
-            ConnectStmt {
-                from: from_expr,
-                to: to_expr,
-                extra_ends,
-                body,
-            },
-        ),
-    ))
+            nom::error::ErrorKind::Tag,
+        )));
+    }
+    crate::parser::span::reference_transaction(input, |start| {
+        let (input, _) = ws_and_notes(start)?;
+        let (input, (visibility_span, visibility)) = crate::parser::lex::visibility_prefix(input)?;
+        let (input, prefix) = crate::parser::occurrence_prefix::occurrence_usage_prefix(input)?;
+        let (input, _) = tag(&b"connect"[..]).parse(input)?;
+        let (input, connector) = connector_part(input)?;
+        let (input, body) = crate::parser::part::ref_body(input)?;
+        Ok((
+            input,
+            node_from_to(
+                start,
+                input,
+                ConnectStmt {
+                    prefix,
+                    connector,
+                    membership: crate::ast::Membership::feature(visibility, visibility_span),
+                    body,
+                },
+            ),
+        ))
+    })
 }
 
 #[cfg(test)]

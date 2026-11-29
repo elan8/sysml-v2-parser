@@ -77,6 +77,7 @@ fn interface_def_body_element(
             crate::parser::body::annotating_member,
             InterfaceDefBodyElement::Annotating,
         ),
+        map(connect_stmt, InterfaceDefBodyElement::ConnectStmt),
         // Both `#` productions: the `ExtendedUsage` member spelling (which owns a `;`/`{}`
         // body) is tried before the `PrefixMetadataMember` spelling, which owns no body and
         // leaves the prefixed declaration for the next member iteration.
@@ -91,7 +92,6 @@ fn interface_def_body_element(
             ),
         )),
         map(ref_decl, InterfaceDefBodyElement::RefDecl),
-        map(connect_stmt, InterfaceDefBodyElement::ConnectStmt),
         // A nested interface usage; `interface_usage` refuses by lookahead unless `interface`
         // follows the prefix.
         map(crate::parser::part::interface_usage, |usage| {

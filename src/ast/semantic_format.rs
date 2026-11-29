@@ -4569,6 +4569,13 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
     /// until this change it mostly did not.
     fn write_connect_statement(&mut self, connect: &super::ConnectStmt) -> io::Result<()> {
         self.writer.write_str("(connect ")?;
+        self.write_occurrence_usage_prefix(&connect.prefix)?;
+        self.writer.write_str(" (visibility ")?;
+        self.writer
+            .write_str(visibility_name(connect.membership.visibility))?;
+        self.writer.write_str(") ")?;
+        self.write_connector_part(&connect.connector)?;
+        self.writer.write_char(' ')?;
         self.write_ref_body(&connect.body)?;
         self.writer.write_char(')')
     }
@@ -5641,17 +5648,45 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
     }
 
     fn write_connect(&mut self, connect: &super::Connect) -> io::Result<()> {
-        self.writer.write_str("(connect (from ")?;
-        self.write_connection_end(&connect.from.value)?;
-        self.writer.write_str(") (to ")?;
-        self.write_connection_end(&connect.to.value)?;
+        self.writer.write_str("(connect ")?;
+        self.write_occurrence_usage_prefix(&connect.prefix)?;
+        self.writer.write_str(" (visibility ")?;
+        self.writer
+            .write_str(visibility_name(connect.membership.visibility))?;
         self.writer.write_str(") ")?;
+        self.write_connector_part(&connect.connector)?;
+        self.writer.write_char(' ')?;
         self.write_ref_body(&connect.body)?;
         self.writer.write_str(" ")?;
         self.write_optional_subsetting("subsets", connect.subsets.as_ref())?;
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("redefines", connect.redefines.as_ref())?;
         self.writer.write_char(')')
+    }
+
+    fn write_connector_part(&mut self, part: &super::ConnectorPart) -> io::Result<()> {
+        match part {
+            super::ConnectorPart::Binary { from, to } => {
+                self.writer.write_str("(binary (from ")?;
+                self.write_connection_end(&from.value)?;
+                self.writer.write_str(") (to ")?;
+                self.write_connection_end(&to.value)?;
+                self.writer.write_str("))")
+            }
+            super::ConnectorPart::Nary {
+                first,
+                second,
+                remaining,
+            } => {
+                self.writer.write_str("(nary")?;
+                for end in [first, second].into_iter().chain(remaining) {
+                    self.writer.write_str(" (end ")?;
+                    self.write_connection_end(&end.value)?;
+                    self.writer.write_char(')')?;
+                }
+                self.writer.write_char(')')
+            }
+        }
     }
 
     /// A `ConnectorEnd`: its span when it extends past the target, its multiplicity and its
@@ -7383,14 +7418,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.writer.write_str("none")?;
         }
         self.writer.write_str(") (connect")?;
-        for end in usage
-            .connect_from
-            .iter()
-            .chain(usage.connect_to.iter())
-            .chain(usage.connect_extra_ends.iter())
-        {
+        if let Some(part) = &usage.connector {
             self.writer.write_char(' ')?;
-            self.write_connection_end(&end.value)?;
+            self.write_connector_part(part)?;
         }
         self.writer.write_str(") ")?;
         self.write_connection_body(&usage.body)?;

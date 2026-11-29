@@ -555,18 +555,13 @@ pub(crate) fn connect_(input: Input<'_>) -> IResult<Input<'_>, Node<Connect>> {
 
 fn connect_inner(input: Input<'_>) -> IResult<Input<'_>, Node<Connect>> {
     let start = input;
-    let (input, _) = ws_and_notes(input)?;
-    let (input, _) = tag(&b"connect"[..]).parse(input)?;
-    let (input, _) = ws1(input)?;
-    // §6 G24: each endpoint may carry its own multiplicity -- `connect [0..1] a.p1 to [1] b.p2;`.
-    let (input, from_multiplicity) = opt(preceded(ws_and_notes, multiplicity_node)).parse(input)?;
-    let (input, from_name) = crate::parser::connector::connector_end_name(input)?;
-    let (input, from_expr) = preceded(ws_and_notes, path_expression).parse(input)?;
-    let (input, _) = preceded(ws_and_notes, tag(&b"to"[..])).parse(input)?;
-    let (input, to_multiplicity) = opt(preceded(ws_and_notes, multiplicity_node)).parse(input)?;
-    let (input, to_name) = crate::parser::connector::connector_end_name(input)?;
-    let (input, to_expr) = preceded(ws_and_notes, path_expression).parse(input)?;
-    let (input, body) = ref_body(input)?;
+    let (input, statement) = crate::parser::connector::connect_stmt(input)?;
+    let crate::ast::ConnectStmt {
+        prefix,
+        connector,
+        membership,
+        body,
+    } = statement.value;
     let before_subsets = input;
     let (input, trailing_subsets) = opt(preceded(
         preceded(ws_and_notes, tag(&b":>"[..])),
@@ -599,16 +594,9 @@ fn connect_inner(input: Input<'_>) -> IResult<Input<'_>, Node<Connect>> {
             start,
             input,
             Connect {
-                from: crate::parser::connector::connection_end_full(
-                    from_multiplicity,
-                    from_name,
-                    from_expr,
-                ),
-                to: crate::parser::connector::connection_end_full(
-                    to_multiplicity,
-                    to_name,
-                    to_expr,
-                ),
+                prefix,
+                connector,
+                membership,
                 body,
                 subsets,
                 redefines,
@@ -1582,6 +1570,10 @@ fn part_usage_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<PartUsag
     // production in this scope would otherwise claim first; see
     // `occurrence_prefix::starts_contended_prefix`.
     if crate::parser::occurrence_prefix::starts_contended_prefix(start) {
+        if let Ok((next, connect)) = connect_(start) {
+            let elem = PartUsageBodyElement::Connect(connect);
+            return Ok((next, node_from_to(start, next, elem)));
+        }
         // `ConnectionUsage`/`ConnectionDefinition` own their `#tag` and `ref` prefixes too; see
         // `planning/connection-usage-prefix-matrix.md`.
         if crate::parser::occurrence_prefix::kind_keyword_follows(start, b"connection") {
