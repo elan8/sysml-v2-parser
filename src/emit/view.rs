@@ -827,6 +827,15 @@ pub(crate) fn emit_view_def(
                     crate::ast::ViewDefBodyElement::Unsupported(unsupported) => {
                         w.push_recovery_span(&format!("{path}/body[{i}]"), &unsupported.span)?
                     }
+                    crate::ast::ViewDefBodyElement::PartUsage(member) => {
+                        super::structure::emit_part_usage(w, path, &member.value)?;
+                    }
+                    crate::ast::ViewDefBodyElement::ItemUsage(member) => {
+                        super::requirement::emit_item_usage(w, path, &member.value)?;
+                    }
+                    crate::ast::ViewDefBodyElement::DefaultReferenceUsage(member) => {
+                        super::structure::emit_default_reference_usage(w, path, &member.value)?;
+                    }
                     crate::ast::ViewDefBodyElement::Annotating(member) => {
                         super::root::emit_annotating_member(w, path, member)?;
                     }
@@ -938,6 +947,15 @@ pub(crate) fn emit_view_usage(
                     }
                     crate::ast::ViewBodyElement::Error(error) => {
                         w.push_recovery_span(&format!("{path}/body[{i}]"), &error.span)?
+                    }
+                    crate::ast::ViewBodyElement::PartUsage(member) => {
+                        super::structure::emit_part_usage(w, path, &member.value)?;
+                    }
+                    crate::ast::ViewBodyElement::ItemUsage(member) => {
+                        super::requirement::emit_item_usage(w, path, &member.value)?;
+                    }
+                    crate::ast::ViewBodyElement::DefaultReferenceUsage(member) => {
+                        super::structure::emit_default_reference_usage(w, path, &member.value)?;
                     }
                     crate::ast::ViewBodyElement::Annotating(member) => {
                         super::root::emit_annotating_member(w, path, member)?;

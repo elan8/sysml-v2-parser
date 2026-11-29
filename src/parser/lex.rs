@@ -462,6 +462,13 @@ pub(crate) const RELATIONSHIP_BODY_STARTERS: &[&[u8]] =
 /// `SatisfyRequirementUsage`; the list had none of the three, so a malformed member before any
 /// satisfy usage in a view definition body consumed it.
 pub(crate) const VIEW_DEF_BODY_STARTERS: &[&[u8]] = &[
+    b"part",
+    b"item",
+    b":",
+    b"redefines",
+    b"private",
+    b"protected",
+    b"public",
     b"attribute",
     b"@",
     b"alias",
@@ -492,6 +499,13 @@ pub(crate) const VIEW_DEF_BODY_STARTERS: &[&[u8]] = &[
 ];
 
 pub(crate) const VIEW_BODY_STARTERS: &[&[u8]] = &[
+    b"part",
+    b"item",
+    b":",
+    b"redefines",
+    b"private",
+    b"protected",
+    b"public",
     b"attribute",
     b"alias",
     b"assert",

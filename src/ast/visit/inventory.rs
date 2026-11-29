@@ -7888,6 +7888,9 @@ macro_rules! ast_traversal {
                 ViewDefBodyElement::Unsupported(field_0) => {
                     visitor.visit_unsupported_grammar_node(field_0);
                 }
+                ViewDefBodyElement::PartUsage(member) => visitor.visit_part_usage(member),
+                ViewDefBodyElement::ItemUsage(member) => visitor.visit_item_usage(member),
+                ViewDefBodyElement::DefaultReferenceUsage(member) => visitor.visit_default_reference_usage(member),
                 ViewDefBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }
@@ -8129,6 +8132,9 @@ macro_rules! ast_traversal {
                 ViewBodyElement::Error(field_0) => {
                     visitor.visit_parse_error_node(field_0);
                 }
+                ViewBodyElement::PartUsage(member) => visitor.visit_part_usage(member),
+                ViewBodyElement::ItemUsage(member) => visitor.visit_item_usage(member),
+                ViewBodyElement::DefaultReferenceUsage(member) => visitor.visit_default_reference_usage(member),
                 ViewBodyElement::Annotating(field_0) => {
                     visitor.visit_annotating_member(field_0);
                 }
