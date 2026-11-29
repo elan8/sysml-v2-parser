@@ -6288,6 +6288,30 @@ macro_rules! ast_traversal {
                 StateDefBodyElement::PortUsage(field_0) => {
                     visitor.visit_port_usage(&$($mutability)? **field_0);
                 }
+                StateDefBodyElement::ItemUsage(member) => {
+                    visitor.visit_item_usage(&$($mutability)? **member);
+                }
+                StateDefBodyElement::OccurrenceUsage(member) => {
+                    visitor.visit_occurrence_usage(&$($mutability)? **member);
+                }
+                StateDefBodyElement::ConnectionUsage(member) => {
+                    visitor.visit_connection_usage_member(&$($mutability)? **member);
+                }
+                StateDefBodyElement::InterfaceUsage(member) => {
+                    visitor.visit_interface_usage(&$($mutability)? **member);
+                }
+                StateDefBodyElement::AllocationUsage(member) => {
+                    visitor.visit_allocation_usage(&$($mutability)? **member);
+                }
+                StateDefBodyElement::FlowUsage(member) => {
+                    visitor.visit_flow_usage(&$($mutability)? **member);
+                }
+                StateDefBodyElement::ViewUsage(member) => {
+                    visitor.visit_view_usage(&$($mutability)? **member);
+                }
+                StateDefBodyElement::RenderingUsage(member) => {
+                    visitor.visit_rendering_usage(&$($mutability)? **member);
+                }
                 StateDefBodyElement::ConstraintUsage(field_0) => {
                     visitor.visit_constraint_usage(&$($mutability)? **field_0);
                 }

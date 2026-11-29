@@ -1213,6 +1213,15 @@ pub enum StateDefBodyElement {
     PartUsage(Box<Node<crate::ast::PartUsage>>),
     /// A structural port member admitted by StateBodyItem's NonBehaviorBodyItem branch.
     PortUsage(Box<Node<crate::ast::PortUsage>>),
+    // StructureUsageMember alternatives of NonBehaviorBodyItem in a state body.
+    ItemUsage(Box<Node<crate::ast::ItemUsage>>),
+    OccurrenceUsage(Box<Node<crate::ast::OccurrenceUsage>>),
+    ConnectionUsage(Box<Node<crate::ast::ConnectionUsageMember>>),
+    InterfaceUsage(Box<Node<crate::ast::InterfaceUsage>>),
+    AllocationUsage(Box<Node<crate::ast::AllocationUsage>>),
+    FlowUsage(Box<Node<crate::ast::FlowUsage>>),
+    ViewUsage(Box<Node<crate::ast::ViewUsage>>),
+    RenderingUsage(Box<Node<crate::ast::RenderingUsage>>),
     /// `constraint` usage through the state body's `BehaviorUsageMember` branch (SysML BNF
     /// 1200-1205, 266-268, 374-389, 1382-1395).  ConstraintUsage already owns its complete
     /// occurrence prefix, specialization clauses, and CalculationBody.
