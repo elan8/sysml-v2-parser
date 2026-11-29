@@ -795,6 +795,8 @@ pub enum ControlNodeDeclaration {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MergeStmt {
+    /// The enclosing ActionNodeMember's authored MemberPrefix.
+    pub membership: crate::ast::Membership,
     /// `ControlNodePrefix`, authored before the node keyword.
     pub prefix: crate::ast::ControlNodePrefix,
     pub declaration: ControlNodeDeclaration,
@@ -805,6 +807,8 @@ pub struct MergeStmt {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct DecisionStmt {
+    /// The enclosing ActionNodeMember's authored MemberPrefix.
+    pub membership: crate::ast::Membership,
     /// `ControlNodePrefix`, authored before the node keyword.
     pub prefix: crate::ast::ControlNodePrefix,
     pub declaration: ControlNodeDeclaration,
@@ -815,6 +819,8 @@ pub struct DecisionStmt {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct JoinStmt {
+    /// The enclosing ActionNodeMember's authored MemberPrefix.
+    pub membership: crate::ast::Membership,
     /// `ControlNodePrefix`, authored before the node keyword.
     pub prefix: crate::ast::ControlNodePrefix,
     pub declaration: ControlNodeDeclaration,
@@ -825,6 +831,8 @@ pub struct JoinStmt {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ForkStmt {
+    /// The enclosing ActionNodeMember's authored MemberPrefix.
+    pub membership: crate::ast::Membership,
     /// `ControlNodePrefix`, authored before the node keyword.
     pub prefix: crate::ast::ControlNodePrefix,
     pub declaration: ControlNodeDeclaration,

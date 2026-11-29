@@ -1714,6 +1714,7 @@ fn emit_merge_stmt(
         w,
         path,
         "merge",
+        merge.membership.visibility,
         &merge.prefix,
         &merge.declaration,
         &merge.body,
@@ -1729,6 +1730,7 @@ fn emit_decision_stmt(
         w,
         path,
         "decide",
+        decision.membership.visibility,
         &decision.prefix,
         &decision.declaration,
         &decision.body,
@@ -1740,7 +1742,15 @@ fn emit_join_stmt(
     path: &str,
     join: &crate::ast::JoinStmt,
 ) -> Result<(), EmitError> {
-    emit_control_node(w, path, "join", &join.prefix, &join.declaration, &join.body)
+    emit_control_node(
+        w,
+        path,
+        "join",
+        join.membership.visibility,
+        &join.prefix,
+        &join.declaration,
+        &join.body,
+    )
 }
 
 fn emit_fork_stmt(
@@ -1748,7 +1758,15 @@ fn emit_fork_stmt(
     path: &str,
     fork: &crate::ast::ForkStmt,
 ) -> Result<(), EmitError> {
-    emit_control_node(w, path, "fork", &fork.prefix, &fork.declaration, &fork.body)
+    emit_control_node(
+        w,
+        path,
+        "fork",
+        fork.membership.visibility,
+        &fork.prefix,
+        &fork.declaration,
+        &fork.body,
+    )
 }
 
 /// All four `ControlNode` productions share an empty-or-named declaration followed by their
@@ -1758,10 +1776,12 @@ fn emit_control_node(
     w: &mut EmitWriter<'_>,
     path: &str,
     keyword: &str,
+    visibility: Option<crate::ast::Visibility>,
     prefix: &crate::ast::ControlNodePrefix,
     declaration: &crate::ast::ControlNodeDeclaration,
     body: &crate::ast::FirstMergeBody,
 ) -> Result<(), EmitError> {
+    emit_visibility(w, visibility);
     crate::emit::structure::emit_control_node_prefix(w, path, prefix)?;
     w.push_str(keyword);
     match declaration {

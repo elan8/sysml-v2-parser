@@ -720,13 +720,25 @@ fn then_or_else_target(input: Input<'_>) -> IResult<Input<'_>, ThenTarget> {
     // `first <name>;`; only the inline-declaration form (`then action ...`) was accepted before.
     // `merge_stmt` must precede `action_usage`, which would otherwise take `merge` as a name.
     alt((
-        map(merge_stmt, ThenTarget::Merge),
+        map(
+            |input| unprefixed_control_target(input, merge_stmt),
+            ThenTarget::Merge,
+        ),
         // Bare `fork`/`accept`/`decide` control-node references (GH-86): all already fully
         // parse standalone (`fork_stmt`/`transition_accept`/`decision_stmt`), just weren't tried
         // as a `then` target.
-        map(fork_stmt, ThenTarget::Fork),
-        map(decision_stmt, ThenTarget::Decide),
-        map(join_stmt, ThenTarget::Join),
+        map(
+            |input| unprefixed_control_target(input, fork_stmt),
+            ThenTarget::Fork,
+        ),
+        map(
+            |input| unprefixed_control_target(input, decision_stmt),
+            ThenTarget::Decide,
+        ),
+        map(
+            |input| unprefixed_control_target(input, join_stmt),
+            ThenTarget::Join,
+        ),
         map(
             with_span(|i| {
                 nom::sequence::terminated(
@@ -769,6 +781,22 @@ fn then_or_else_target(input: Input<'_>) -> IResult<Input<'_>, ThenTarget> {
         ),
     ))
     .parse(input)
+}
+
+/// An inline target uses the control node's syntax without an ActionNodeMember prefix.
+fn unprefixed_control_target<'a, T>(
+    input: Input<'a>,
+    parse: impl FnOnce(Input<'a>) -> IResult<Input<'a>, T>,
+) -> IResult<Input<'a>, T> {
+    let (cursor, _) = ws_and_notes(input)?;
+    let (_, (_, visibility)) = crate::parser::lex::visibility_prefix(cursor)?;
+    if visibility.is_some() {
+        return Err(nom::Err::Error(nom::error::Error::new(
+            input,
+            nom::error::ErrorKind::Tag,
+        )));
+    }
+    parse(input)
 }
 
 /// `send ...` as a `then` succession target -- only the `send` control-node form, so the other
@@ -1482,6 +1510,8 @@ fn merge_stmt(input: Input<'_>) -> IResult<Input<'_>, Node<MergeStmt>> {
 
 fn merge_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<MergeStmt>> {
     let start = input;
+    let (input, _) = ws_and_notes(input)?;
+    let (input, (visibility_span, visibility)) = crate::parser::lex::visibility_prefix(input)?;
     let (input, prefix) = crate::parser::occurrence_prefix::control_node_prefix(input)?;
     let (input, _) = tag(&b"merge"[..]).parse(input)?;
     let (input, declaration) = control_node_declaration(input)?;
@@ -1492,6 +1522,7 @@ fn merge_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<MergeStmt>> {
             start,
             input,
             MergeStmt {
+                membership: crate::ast::Membership::feature(visibility, visibility_span),
                 prefix,
                 declaration,
                 body,
@@ -1515,6 +1546,8 @@ fn decision_stmt(input: Input<'_>) -> IResult<Input<'_>, Node<DecisionStmt>> {
 
 fn decision_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<DecisionStmt>> {
     let start = input;
+    let (input, _) = ws_and_notes(input)?;
+    let (input, (visibility_span, visibility)) = crate::parser::lex::visibility_prefix(input)?;
     let (input, prefix) = crate::parser::occurrence_prefix::control_node_prefix(input)?;
     let (input, _) = tag(&b"decide"[..]).parse(input)?;
     let (input, declaration) = control_node_declaration(input)?;
@@ -1525,6 +1558,7 @@ fn decision_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<DecisionStmt
             start,
             input,
             DecisionStmt {
+                membership: crate::ast::Membership::feature(visibility, visibility_span),
                 prefix,
                 declaration,
                 body,
@@ -1548,6 +1582,8 @@ fn join_stmt(input: Input<'_>) -> IResult<Input<'_>, Node<JoinStmt>> {
 
 fn join_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<JoinStmt>> {
     let start = input;
+    let (input, _) = ws_and_notes(input)?;
+    let (input, (visibility_span, visibility)) = crate::parser::lex::visibility_prefix(input)?;
     let (input, prefix) = crate::parser::occurrence_prefix::control_node_prefix(input)?;
     let (input, _) = tag(&b"join"[..]).parse(input)?;
     let (input, declaration) = control_node_declaration(input)?;
@@ -1558,6 +1594,7 @@ fn join_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<JoinStmt>> {
             start,
             input,
             JoinStmt {
+                membership: crate::ast::Membership::feature(visibility, visibility_span),
                 prefix,
                 declaration,
                 body,
@@ -1581,6 +1618,8 @@ fn fork_stmt(input: Input<'_>) -> IResult<Input<'_>, Node<ForkStmt>> {
 
 fn fork_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<ForkStmt>> {
     let start = input;
+    let (input, _) = ws_and_notes(input)?;
+    let (input, (visibility_span, visibility)) = crate::parser::lex::visibility_prefix(input)?;
     let (input, prefix) = crate::parser::occurrence_prefix::control_node_prefix(input)?;
     let (input, _) = tag(&b"fork"[..]).parse(input)?;
     let (input, declaration) = control_node_declaration(input)?;
@@ -1591,6 +1630,7 @@ fn fork_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<ForkStmt>> {
             start,
             input,
             ForkStmt {
+                membership: crate::ast::Membership::feature(visibility, visibility_span),
                 prefix,
                 declaration,
                 body,

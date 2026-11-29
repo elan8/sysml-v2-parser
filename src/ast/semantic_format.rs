@@ -2243,12 +2243,22 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
     fn write_control_node(
         &mut self,
         keyword: &str,
+        membership: &super::Membership,
         prefix: &super::ControlNodePrefix,
         declaration: &super::ControlNodeDeclaration,
         body: &FirstMergeBody,
     ) -> io::Result<()> {
         self.writer.write_char('(')?;
         self.writer.write_str(keyword)?;
+        if let Some(visibility) = membership.visibility {
+            write!(
+                self.writer,
+                " (visibility {} ",
+                visibility_name(Some(visibility))
+            )?;
+            write_span(self.writer, &membership.span)?;
+            self.writer.write_char(')')?;
+        }
         self.writer.write_char(' ')?;
         self.write_control_node_prefix(prefix)?;
         self.writer.write_str(" (declaration ")?;
@@ -2264,6 +2274,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.writer.write_str("(then-control ")?;
                 self.write_control_node(
                     "merge",
+                    &merge.value.membership,
                     &merge.value.prefix,
                     &merge.value.declaration,
                     &merge.value.body,
@@ -2274,6 +2285,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.writer.write_str("(then-control ")?;
                 self.write_control_node(
                     "fork",
+                    &fork.value.membership,
                     &fork.value.prefix,
                     &fork.value.declaration,
                     &fork.value.body,
@@ -2284,6 +2296,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.writer.write_str("(then-control ")?;
                 self.write_control_node(
                     "decide",
+                    &decision.value.membership,
                     &decision.value.prefix,
                     &decision.value.declaration,
                     &decision.value.body,
@@ -2294,6 +2307,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.writer.write_str("(then-control ")?;
                 self.write_control_node(
                     "join",
+                    &join.value.membership,
                     &join.value.prefix,
                     &join.value.declaration,
                     &join.value.body,
@@ -3427,24 +3441,28 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             ActionDefBodyElement::FirstStmt(first) => self.write_first_statement(&first.value),
             ActionDefBodyElement::MergeStmt(merge) => self.write_control_node(
                 "merge",
+                &merge.value.membership,
                 &merge.value.prefix,
                 &merge.value.declaration,
                 &merge.value.body,
             ),
             ActionDefBodyElement::DecisionStmt(decision) => self.write_control_node(
                 "decide",
+                &decision.value.membership,
                 &decision.value.prefix,
                 &decision.value.declaration,
                 &decision.value.body,
             ),
             ActionDefBodyElement::JoinStmt(join) => self.write_control_node(
                 "join",
+                &join.value.membership,
                 &join.value.prefix,
                 &join.value.declaration,
                 &join.value.body,
             ),
             ActionDefBodyElement::ForkStmt(fork) => self.write_control_node(
                 "fork",
+                &fork.value.membership,
                 &fork.value.prefix,
                 &fork.value.declaration,
                 &fork.value.body,
@@ -4404,6 +4422,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_control_node(
                                 "merge",
+                                &member.value.membership,
                                 &member.value.prefix,
                                 &member.value.declaration,
                                 &member.value.body,
@@ -4413,6 +4432,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_control_node(
                                 "decide",
+                                &member.value.membership,
                                 &member.value.prefix,
                                 &member.value.declaration,
                                 &member.value.body,
@@ -4422,6 +4442,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_control_node(
                                 "join",
+                                &member.value.membership,
                                 &member.value.prefix,
                                 &member.value.declaration,
                                 &member.value.body,
@@ -4431,6 +4452,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_control_node(
                                 "fork",
+                                &member.value.membership,
                                 &member.value.prefix,
                                 &member.value.declaration,
                                 &member.value.body,
