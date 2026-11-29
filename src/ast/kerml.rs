@@ -432,10 +432,8 @@ pub struct KermlInvariantMember {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct KermlConnectorEnd {
     pub multiplicity: Option<Node<crate::ast::Multiplicity>>,
+    pub declared_name: Option<crate::ast::ConnectorEndName>,
     pub target: crate::ast::QualifiedReferenceId,
-    /// `references` chain on the end, e.g. `from [0..*] separateOccurrenceToo references
-    /// elements.notIntersection to ...` (Kernel Semantic Library `Occurrences.kerml`).
-    pub references: Option<crate::ast::QualifiedReferenceId>,
 }
 
 /// KerML connector member in a type body: `connector` `all`? name? `FeatureSpecializationPart`?
@@ -446,9 +444,10 @@ pub struct KermlConnectorEnd {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct KermlConnectorMember {
+    pub member_span: Option<Span>,
+    pub prefix: crate::ast::FeaturePrefix,
     pub is_all: bool,
-    /// Declared name; empty for the anonymous `connector :Type` form.
-    pub name: Option<DeclarationName>,
+    pub identification: crate::ast::Identification,
     /// Ordered `FeatureSpecialization` alternatives of the connector's `FeatureDeclaration`
     /// (`:`/`typed by`, `:>`/`subsets`, `::>`/`references`, `=>`/`crosses`, `:>>`/`redefines`),
     /// in authored order. Empty when the declaration has none.
@@ -456,12 +455,42 @@ pub struct KermlConnectorMember {
     pub multiplicity: Option<Node<crate::ast::Multiplicity>>,
     /// `MultiplicityPart`'s `ordered`/`nonunique` keyword slots.
     pub multiplicity_modifiers: crate::ast::MultiplicityModifiers,
-    /// `from`/`to` ends when written.
-    pub from: Option<Node<KermlConnectorEnd>>,
-    pub to: Option<Node<KermlConnectorEnd>>,
+    pub conjugates: Option<Node<Conjugation>>,
+    pub relationship_parts: Vec<Node<FeatureRelationshipPart>>,
+    pub form: KermlConnectorForm,
     /// Body following the shared type-body member grammar: `;` or `{ ... }`.
     pub body: crate::ast::CalcDefBody,
     pub membership: crate::ast::Membership,
+}
+
+/// The declaration alternatives of the KerML `Connector` production.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum KermlConnectorForm {
+    Feature {
+        value: Option<Box<Node<crate::ast::FeatureValue>>>,
+    },
+    Binary {
+        from_span: Option<Span>,
+        from: Node<KermlConnectorEnd>,
+        to_span: Span,
+        to: Node<KermlConnectorEnd>,
+    },
+    Nary {
+        open_span: Span,
+        first: Node<KermlConnectorEnd>,
+        second: KermlConnectorFollowingEnd,
+        remaining: Vec<KermlConnectorFollowingEnd>,
+        close_span: Span,
+    },
+}
+
+/// The comma and next end of a parenthesized KerML connector.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct KermlConnectorFollowingEnd {
+    pub comma_span: Span,
+    pub end: Node<KermlConnectorEnd>,
 }
 
 /// The optional inline binary ends of a KerML [`KermlBindingMember`]. Connector ends declared in
@@ -488,9 +517,11 @@ pub struct KermlBindingMember {
     pub all_span: Option<Span>,
     /// Declared name; empty for the anonymous alternative.
     pub name: Option<DeclarationName>,
+    pub specializations: Vec<FeatureSpecialization>,
     /// Multiplicity in the supported feature-declaration head (`binding instant[instantNum] of
     /// ...`, `Triggers.kerml`).
     pub multiplicity: Option<Node<crate::ast::Multiplicity>>,
+    pub multiplicity_modifiers: crate::ast::MultiplicityModifiers,
     /// Optional declaration-level binary connector ends. Absence is distinct from an empty body:
     /// body-owned `end feature` members may supply any number of connector ends.
     pub inline_ends: Option<Node<KermlBindingEndPair>>,
@@ -518,13 +549,23 @@ pub struct KermlSuccessionMember {
     /// MyPaint_Before_Dry_Link [1] first paint then dry;` (KerML Spec Annex A
     /// `A-3-6-Sequences.kerml`).
     pub specializations: Vec<FeatureSpecialization>,
+    pub inline_ends: Option<KermlSuccessionEnds>,
+    pub body: crate::ast::CalcDefBody,
+    pub membership: crate::ast::Membership,
+}
+
+/// The authored endpoint pair of a KerML succession. If it is absent, the type body can own
+/// the ends instead.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct KermlSuccessionEnds {
     /// The authored `first` keyword. `SuccessionDeclaration = ( FeatureDeclaration? 'first' )?
     /// ...`, so it may stand with no declaration at all: `succession first startShot then
     /// operated;`.
     pub first_span: Option<Span>,
     pub first: Node<KermlConnectorEnd>,
+    pub then_span: Span,
     pub then: Node<KermlConnectorEnd>,
-    pub membership: crate::ast::Membership,
 }
 
 /// KerML explicit relationship declaration (BNF §8.2.4: `Specialization`,

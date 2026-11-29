@@ -17,7 +17,7 @@ package P {
 (fixture-diagnostics
   (document "end_feature_quoted_name_pair_recovery.md"
     (diagnostics
-      (diagnostic (code "unexpected_keyword_in_scope") (severity error) (category parseerror) (span (offset 56) (line 4) (column 9) (len 22)) (message "unexpected keyword `end` in calc body"))
+      (diagnostic (code "recovered_calc_body_element") (severity error) (category parseerror) (span (offset 56) (line 4) (column 9) (len 22)) (message "unexpected token in calc body"))
     )
   )
 )
@@ -32,6 +32,6 @@ package P {
   (name-language kerml)
   (references
   )
-  (root (package (visibility none) (name "P") (body brace (kerml-classifier (keyword assoc struct) (abstract false) (name "A") (multiplicity none) (specializes none) (conjugates none) (body brace (kerml-feature (prefix (head end) (constant false) (cross none) (metadata)) (kind none) (member false) (all false) (name "y") (specializations) (multiplicity none) (multiplicity-modifiers (ordering none) (uniqueness none)) (relationships) (value none) (body semicolon)) (malformed (code "unexpected_keyword_in_scope") (found "end 'bool' g;") (span (offset 56) (line 4) (column 9) (len 22))) (kerml-feature (prefix (head end) (constant false) (cross none) (metadata)) (kind bool) (member false) (all false) (name "h") (specializations) (multiplicity none) (multiplicity-modifiers (ordering none) (uniqueness none)) (relationships) (value none) (body semicolon)))))))
+  (root (package (visibility none) (name "P") (body brace (kerml-classifier (keyword assoc struct) (abstract false) (name "A") (multiplicity none) (specializes none) (conjugates none) (body brace (kerml-feature (prefix (head end) (constant false) (cross none) (metadata)) (kind none) (member false) (all false) (name "y") (specializations) (multiplicity none) (multiplicity-modifiers (ordering none) (uniqueness none)) (relationships) (value none) (body semicolon)) (malformed (code "recovered_calc_body_element") (found "end 'bool' g;") (span (offset 56) (line 4) (column 9) (len 22))) (kerml-feature (prefix (head end) (constant false) (cross none) (metadata)) (kind bool) (member false) (all false) (name "h") (specializations) (multiplicity none) (multiplicity-modifiers (ordering none) (uniqueness none)) (relationships) (value none) (body semicolon)))))))
 )
 ~~~

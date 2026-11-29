@@ -180,7 +180,7 @@ fn metadata_keyword_run(
     if keywords.is_empty()
         || !starts_with_any_keyword(
             input.fragment(),
-            &[&b"feature"[..], b"step", b"expr", b"bool"],
+            &[&b"feature"[..], b"step", b"expr", b"bool", b"connector"],
         )
     {
         return Err(nom::Err::Error(nom::error::Error::new(

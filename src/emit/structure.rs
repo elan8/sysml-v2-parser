@@ -967,13 +967,22 @@ fn emit_connection_end(w: &mut EmitWriter<'_>, end: &ConnectionEnd) -> Result<()
         w.push_char(' ');
     }
     if let Some(declared) = &end.declared_name {
-        w.push_declaration_name("interface-end/declared_name", declared.name)?;
-        match declared.operator {
-            InterfaceEndReferenceOperator::Symbol { .. } => w.push_str(" ::> "),
-            InterfaceEndReferenceOperator::Keyword { .. } => w.push_str(" references "),
-        }
+        emit_connector_end_name(w, "interface-end/declared_name", declared)?;
     }
     emit_expression(w, &end.expression.value)
+}
+
+pub(crate) fn emit_connector_end_name(
+    w: &mut EmitWriter<'_>,
+    path: &str,
+    declared: &crate::ast::ConnectorEndName,
+) -> Result<(), EmitError> {
+    w.push_declaration_name(path, declared.name)?;
+    match declared.operator {
+        InterfaceEndReferenceOperator::Symbol { .. } => w.push_str(" ::> "),
+        InterfaceEndReferenceOperator::Keyword { .. } => w.push_str(" references "),
+    }
+    Ok(())
 }
 
 fn emit_connector_part(

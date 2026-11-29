@@ -10,11 +10,7 @@ const SOURCE: &str = "package Connectors {
         feature a : A;
         feature b : A;
         connector c1 from a to b;
-        abstract connector c2 = c1;
-        connector = c2 {
-            end feature references a;
-            end feature references b;
-        }
+        connector malformed (a, , b);
         binding a = b;
         binding ab of a = b;
     }
@@ -44,9 +40,10 @@ impl Visitor for Bindings {
 #[test]
 fn both_bindings_after_a_malformed_connector_body_survive_recovery() {
     let result = parse_for_editor_with_name_language(SOURCE, NameLanguage::Kerml);
-    assert!(
-        !result.errors.is_empty(),
-        "the connector members are still diagnosed"
+    assert_eq!(
+        result.errors.len(),
+        1,
+        "only the malformed connector is diagnosed"
     );
     let mut bindings = Bindings::default();
     bindings.visit_root_namespace(&result.document);

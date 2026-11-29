@@ -16,7 +16,7 @@ package Connectors {
 (fixture-diagnostics
   (document "connector_feature_specialization_recovery.md"
     (diagnostics
-      (diagnostic (code "unexpected_keyword_in_scope") (severity error) (category parseerror) (span (offset 53) (line 3) (column 9) (len 53)) (message "unexpected keyword `connector` in calc body"))
+      (diagnostic (code "recovered_calc_body_element") (severity error) (category parseerror) (span (offset 53) (line 3) (column 9) (len 53)) (message "unexpected token in calc body"))
     )
   )
 )
@@ -32,6 +32,6 @@ package Connectors {
   (references
     (reference r0 (scope relative) (span (offset 123) (line 4) (column 26) (len 17)) (segments (segment 0 (token "Links") (name "Links") (separator none) (span (offset 123) (line 4) (column 26) (len 5))) (segment 1 (token "BinaryLink") (name "BinaryLink") (separator colon-colon) (span (offset 130) (line 4) (column 33) (len 10)))))
   )
-  (root (package (visibility none) (name "Connectors") (body brace (kerml-classifier (keyword classifier) (abstract false) (name "Holder") (multiplicity none) (specializes none) (conjugates none) (body brace (malformed (code "unexpected_keyword_in_scope") (found "connector bad specializes Links::BinaryLink;") (span (offset 53) (line 3) (column 9) (len 53))) (kerml-connector (all false) (name "good") (specializations (typing (typing (kind typing) (conjugated false) (implied false) (targets (ref r0))))) (multiplicity none) (multiplicity-modifiers (ordering none) (uniqueness none)) (from none) (to none) (body semicolon)))))))
+  (root (package (visibility none) (name "Connectors") (body brace (kerml-classifier (keyword classifier) (abstract false) (name "Holder") (multiplicity none) (specializes none) (conjugates none) (body brace (malformed (code "recovered_calc_body_element") (found "connector bad specializes Links::BinaryLink;") (span (offset 53) (line 3) (column 9) (len 53))) (kerml-connector (visibility none) (member false) (all false) (prefix (head basic) (direction none) (derived false) (abstract false) (portion none) (variability none) (metadata)) (name "good") (short-name none) (specializations (typing (typing (kind typing) (conjugated false) (implied false) (targets (ref r0))))) (multiplicity none) (multiplicity-modifiers (ordering none) (uniqueness none)) (relationships) (feature (value none)) (body semicolon)))))))
 )
 ~~~

@@ -2851,15 +2851,38 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_str(") ")?;
         self.write_multiplicity_modifiers(&feature.multiplicity_modifiers)?;
         if let Some(conjugation) = &feature.conjugates {
-            self.writer.write_str(match conjugation.value.spelling {
-                super::ConjugationSpelling::Keyword => " (conjugates (keyword ",
-                super::ConjugationSpelling::Operator => " (conjugates (operator ",
-            })?;
-            self.write_reference(conjugation.value.target)?;
-            self.writer.write_str("))")?;
+            self.write_kerml_feature_conjugation(&conjugation.value)?;
         }
+        self.write_kerml_feature_relationships(&feature.relationship_parts)?;
+        self.writer.write_str(" (value ")?;
+        if let Some(value) = &feature.value {
+            self.write_feature_value(&value.value)?;
+        } else {
+            self.writer.write_str("none")?;
+        }
+        self.writer.write_str(") ")?;
+        self.write_calc_def_body(&feature.body)?;
+        self.writer.write_char(')')
+    }
+
+    fn write_kerml_feature_conjugation(
+        &mut self,
+        conjugation: &super::Conjugation,
+    ) -> io::Result<()> {
+        self.writer.write_str(match conjugation.spelling {
+            super::ConjugationSpelling::Keyword => " (conjugates (keyword ",
+            super::ConjugationSpelling::Operator => " (conjugates (operator ",
+        })?;
+        self.write_reference(conjugation.target)?;
+        self.writer.write_str("))")
+    }
+
+    fn write_kerml_feature_relationships(
+        &mut self,
+        parts: &[Node<super::FeatureRelationshipPart>],
+    ) -> io::Result<()> {
         self.writer.write_str(" (relationships")?;
-        for part in &feature.relationship_parts {
+        for part in parts {
             self.writer.write_char(' ')?;
             match &part.value {
                 super::FeatureRelationshipPart::TypeRelationship(relationship) => {
@@ -2892,14 +2915,6 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 }
             }
         }
-        self.writer.write_str(") (value ")?;
-        if let Some(value) = &feature.value {
-            self.write_feature_value(&value.value)?;
-        } else {
-            self.writer.write_str("none")?;
-        }
-        self.writer.write_str(") ")?;
-        self.write_calc_def_body(&feature.body)?;
         self.writer.write_char(')')
     }
 
@@ -2952,29 +2967,72 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
     }
 
     fn write_kerml_connector(&mut self, connector: &super::KermlConnectorMember) -> io::Result<()> {
+        use super::KermlConnectorForm;
+
         write!(
             self.writer,
-            "(kerml-connector (all {}) (name ",
-            connector.is_all
+            "(kerml-connector (visibility {}) (member {}) (all {}) ",
+            visibility_name(connector.membership.visibility),
+            connector.member_span.is_some(),
+            connector.is_all,
         )?;
-        self.write_optional_name(connector.name)?;
+        self.write_kerml_feature_prefix(&connector.prefix)?;
+        self.writer.write_str(" (name ")?;
+        self.write_optional_name(connector.identification.name)?;
+        self.writer.write_str(") (short-name ")?;
+        self.write_optional_name(connector.identification.short_name)?;
         self.writer.write_str(") ")?;
         self.write_feature_specializations(&connector.specializations)?;
         self.writer.write_str(" (multiplicity ")?;
         self.write_multiplicity_clause(connector.multiplicity.as_ref())?;
         self.writer.write_str(") ")?;
         self.write_multiplicity_modifiers(&connector.multiplicity_modifiers)?;
-        self.writer.write_str(" (from ")?;
-        match &connector.from {
-            Some(end) => self.write_kerml_connector_end(&end.value)?,
-            None => self.writer.write_str("none")?,
+        if let Some(conjugation) = &connector.conjugates {
+            self.write_kerml_feature_conjugation(&conjugation.value)?;
         }
-        self.writer.write_str(") (to ")?;
-        match &connector.to {
-            Some(end) => self.write_kerml_connector_end(&end.value)?,
-            None => self.writer.write_str("none")?,
+        self.write_kerml_feature_relationships(&connector.relationship_parts)?;
+        match &connector.form {
+            KermlConnectorForm::Feature { value } => {
+                self.writer.write_str(" (feature (value ")?;
+                if let Some(value) = value {
+                    self.write_feature_value(&value.value)?;
+                } else {
+                    self.writer.write_str("none")?;
+                }
+                self.writer.write_str("))")?;
+            }
+            KermlConnectorForm::Binary {
+                from_span,
+                from,
+                to,
+                ..
+            } => {
+                write!(
+                    self.writer,
+                    " (binary (from-keyword {}) (from ",
+                    from_span.is_some()
+                )?;
+                self.write_kerml_connector_end(&from.value)?;
+                self.writer.write_str(") (to ")?;
+                self.write_kerml_connector_end(&to.value)?;
+                self.writer.write_str("))")?;
+            }
+            KermlConnectorForm::Nary {
+                first,
+                second,
+                remaining,
+                ..
+            } => {
+                self.writer.write_str(" (nary ")?;
+                self.write_kerml_connector_end(&first.value)?;
+                for member in std::iter::once(second).chain(remaining) {
+                    self.writer.write_char(' ')?;
+                    self.write_kerml_connector_end(&member.end.value)?;
+                }
+                self.writer.write_char(')')?;
+            }
         }
-        self.writer.write_str(") ")?;
+        self.writer.write_char(' ')?;
         self.write_calc_def_body(&connector.body)?;
         self.writer.write_char(')')
     }
@@ -3707,9 +3765,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             multiplicity,
             multiplicity_modifiers,
             specializations,
-            first_span,
-            first,
-            then,
+            inline_ends,
+            body,
             membership,
         } = succession;
         write!(
@@ -3725,28 +3782,35 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.write_multiplicity_clause(multiplicity.as_ref())?;
         self.writer.write_str(") ")?;
         self.write_multiplicity_modifiers(multiplicity_modifiers)?;
-        write!(
-            self.writer,
-            " (first-keyword {}) (first ",
-            first_span.is_some()
-        )?;
-        self.write_kerml_connector_end(&first.value)?;
-        self.writer.write_str(") (then ")?;
-        self.write_kerml_connector_end(&then.value)?;
-        self.writer.write_str("))")
+        self.writer.write_str(" (inline-ends ")?;
+        if let Some(ends) = inline_ends {
+            write!(
+                self.writer,
+                "(pair (first-keyword {}) (first ",
+                ends.first_span.is_some()
+            )?;
+            self.write_kerml_connector_end(&ends.first.value)?;
+            self.writer.write_str(") (then ")?;
+            self.write_kerml_connector_end(&ends.then.value)?;
+            self.writer.write_str("))")?;
+        } else {
+            self.writer.write_str("none")?;
+        }
+        self.writer.write_str(") ")?;
+        self.write_calc_def_body(body)?;
+        self.writer.write_char(')')
     }
 
     fn write_kerml_connector_end(&mut self, end: &super::KermlConnectorEnd) -> io::Result<()> {
         self.writer.write_str("(connector-end (multiplicity ")?;
         self.write_multiplicity_clause(end.multiplicity.as_ref())?;
-        self.writer.write_str(") (target ")?;
-        self.write_reference(end.target)?;
-        self.writer.write_str(") (references ")?;
-        if let Some(reference) = end.references {
-            self.write_reference(reference)?;
-        } else {
-            self.writer.write_str("none")?;
+        self.writer.write_str(") ")?;
+        if let Some(declared) = &end.declared_name {
+            self.write_connector_end_name(declared)?;
+            self.writer.write_char(' ')?;
         }
+        self.writer.write_str("(target ")?;
+        self.write_reference(end.target)?;
         self.writer.write_str("))")
     }
 
@@ -5739,16 +5803,21 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.writer.write_str(") ")?;
         }
         if let Some(declared) = &end.declared_name {
-            self.writer.write_str("(declared-name ")?;
-            self.write_name(declared.name)?;
-            self.writer.write_str(") (operator ")?;
-            self.writer.write_str(match declared.operator {
-                super::InterfaceEndReferenceOperator::Symbol { .. } => "::>",
-                super::InterfaceEndReferenceOperator::Keyword { .. } => "references",
-            })?;
-            self.writer.write_str(") ")?;
+            self.write_connector_end_name(declared)?;
+            self.writer.write_char(' ')?;
         }
         self.write_expression(&end.expression)
+    }
+
+    fn write_connector_end_name(&mut self, declared: &super::ConnectorEndName) -> io::Result<()> {
+        self.writer.write_str("(declared-name ")?;
+        self.write_name(declared.name)?;
+        self.writer.write_str(") (operator ")?;
+        self.writer.write_str(match declared.operator {
+            super::InterfaceEndReferenceOperator::Symbol { .. } => "::>",
+            super::InterfaceEndReferenceOperator::Keyword { .. } => "references",
+        })?;
+        self.writer.write_char(')')
     }
 
     /// A KerML `binding` member owns a `TypeBody`; project it rather than reducing the member to
@@ -5762,9 +5831,13 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         })?;
         self.writer.write_str(") (name ")?;
         self.write_optional_name(bind.name)?;
-        self.writer.write_str(") (multiplicity ")?;
+        self.writer.write_str(") ")?;
+        self.write_feature_specializations(&bind.specializations)?;
+        self.writer.write_str(" (multiplicity ")?;
         self.write_multiplicity_clause(bind.multiplicity.as_ref())?;
-        self.writer.write_str(") (inline-ends ")?;
+        self.writer.write_str(") ")?;
+        self.write_multiplicity_modifiers(&bind.multiplicity_modifiers)?;
+        self.writer.write_str(" (inline-ends ")?;
         if let Some(pair) = &bind.inline_ends {
             self.writer.write_str("(pair (of ")?;
             self.writer.write_str(if pair.value.of_span.is_some() {

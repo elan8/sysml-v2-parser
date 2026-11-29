@@ -314,26 +314,56 @@ pub(crate) fn emit_calc_body_element(
 /// `BasicFeaturePrefix` (KerML BNF 577) as authored keywords, in the production's order.
 ///
 /// Appends rather than writing, so callers that must not emit a trailing space can join.
-fn push_basic_feature_prefix(head: &mut Vec<&str>, prefix: &crate::ast::BasicFeaturePrefix) {
+fn emit_basic_feature_prefix(w: &mut EmitWriter<'_>, prefix: &crate::ast::BasicFeaturePrefix) {
     if let Some(direction) = &prefix.direction {
-        head.push(match direction.value {
-            crate::ast::InOut::In => "in",
-            crate::ast::InOut::Out => "out",
-            crate::ast::InOut::InOut => "inout",
+        w.push_str(match direction.value {
+            crate::ast::InOut::In => "in ",
+            crate::ast::InOut::Out => "out ",
+            crate::ast::InOut::InOut => "inout ",
         });
     }
     if prefix.derived_span.is_some() {
-        head.push("derived");
+        w.push_str("derived ");
     }
     if prefix.abstract_span.is_some() {
-        head.push("abstract");
+        w.push_str("abstract ");
     }
     if let Some(portioning) = &prefix.portioning {
-        head.push(portioning.value.keyword());
+        w.push_str(portioning.value.keyword());
+        w.push_char(' ');
     }
     if let Some(variability) = &prefix.variability {
-        head.push(variability.value.keyword());
+        w.push_str(variability.value.keyword());
+        w.push_char(' ');
     }
+}
+
+fn emit_kerml_feature_prefix(
+    w: &mut EmitWriter<'_>,
+    path: &str,
+    prefix: &crate::ast::FeaturePrefix,
+) -> Result<(), EmitError> {
+    match &prefix.head {
+        crate::ast::FeaturePrefixHead::Basic(basic) => emit_basic_feature_prefix(w, basic),
+        crate::ast::FeaturePrefixHead::End { prefix, cross } => {
+            if prefix.constant_span.is_some() {
+                w.push_str("const ");
+            }
+            w.push_str("end ");
+            if let Some(cross) = cross {
+                emit_owned_cross_feature(w, &cross.value)?;
+            }
+        }
+    }
+    for (index, keyword) in prefix.metadata_keywords.iter().enumerate() {
+        w.push_char('#');
+        w.push_qualified_reference(
+            &format!("{path}/prefix/metadata[{index}]"),
+            keyword.value.annotation,
+        )?;
+        w.push_char(' ');
+    }
+    Ok(())
 }
 
 /// `OwnedCrossFeature = BasicFeaturePrefix FeatureDeclaration` (KerML BNF 595), the cross feature
@@ -342,12 +372,7 @@ fn emit_owned_cross_feature(
     w: &mut EmitWriter<'_>,
     cross: &crate::ast::OwnedCrossFeature,
 ) -> Result<(), EmitError> {
-    let mut head: Vec<&str> = Vec::new();
-    push_basic_feature_prefix(&mut head, &cross.prefix);
-    if !head.is_empty() {
-        w.push_str(&head.join(" "));
-        w.push_char(' ');
-    }
+    emit_basic_feature_prefix(w, &cross.prefix);
     if let Some(name) = cross.name {
         w.push_declaration_name("owned-cross-feature/name", name)?;
         w.push_char(' ');
@@ -370,73 +395,31 @@ pub(crate) fn emit_kerml_feature(
     feature: &crate::ast::KermlFeature,
 ) -> Result<(), EmitError> {
     emit_visibility(w, feature.membership.visibility);
-    let mut head: Vec<&str> = Vec::new();
     if feature.is_member {
-        head.push("member");
+        w.push_str("member ");
     }
-    // `FeaturePrefix` (KerML BNF 584), in the production's own order. Keywords go through `head`
-    // rather than straight to the writer so an unkeyworded member (`portion redefines
-    // portionOfLife = ...;`) cannot leave a trailing space before its `redefines` clause.
-    let cross = match &feature.prefix.head {
-        crate::ast::FeaturePrefixHead::End { prefix, cross } => {
-            if prefix.constant_span.is_some() {
-                head.push("const");
-            }
-            head.push("end");
-            cross.as_ref()
-        }
-        crate::ast::FeaturePrefixHead::Basic(basic) => {
-            push_basic_feature_prefix(&mut head, basic);
-            None
-        }
-    };
-    // The owned cross feature is a declaration, not a keyword, so the prefix words flush first.
-    if let Some(cross) = cross {
-        w.push_str(&head.join(" "));
-        w.push_char(' ');
-        head.clear();
-        emit_owned_cross_feature(w, &cross.value)?;
-    }
-    // `( ownedRelationship += PrefixMetadataMember )*` trails the choice (KerML BNF 584). Each is
-    // a reference, not a keyword, so these flush too.
-    if !feature.prefix.metadata_keywords.is_empty() {
-        if !head.is_empty() {
-            w.push_str(&head.join(" "));
-            w.push_char(' ');
-            head.clear();
-        }
-        for (index, keyword) in feature.prefix.metadata_keywords.iter().enumerate() {
-            w.push_char('#');
-            w.push_qualified_reference(
-                &format!("{path}/prefix/metadata[{index}]"),
-                keyword.value.annotation,
-            )?;
-            w.push_char(' ');
-        }
-    }
+    emit_kerml_feature_prefix(w, path, &feature.prefix)?;
     if let Some(kind) = &feature.kind {
-        head.push(kind.value.as_str());
+        w.push_str(kind.value.as_str());
     }
     if feature.is_all {
-        head.push("all");
-    }
-    w.push_str(&head.join(" "));
-    if feature.short_name.is_some() {
-        if !head.is_empty() {
+        if feature.kind.is_some() {
             w.push_char(' ');
         }
-        w.push_short_name_prefix(&format!("{path}/short_name"), feature.short_name)?;
-        if feature.name.is_none() {
-            w.trim_trailing_space();
-        }
+        w.push_str("all");
     }
-    if let Some(name) = feature.name {
-        if !head.is_empty() && feature.short_name.is_none() {
+    if feature.short_name.is_some() || feature.name.is_some() {
+        if feature.kind.is_some() || feature.is_all {
             w.push_char(' ');
         }
-        w.push_declaration_name(&format!("{path}/name"), name)?;
-    }
-    if head.is_empty() && feature.name.is_none() && feature.short_name.is_none() {
+        emit_identification(
+            w,
+            &crate::ast::Identification {
+                short_name: feature.short_name,
+                name: feature.name,
+            },
+        )?;
+    } else if feature.kind.is_none() && !feature.is_all {
         w.begin_anonymous_declaration();
     }
     emit_feature_specializations(w, &feature.specializations)?;
@@ -445,11 +428,7 @@ pub(crate) fn emit_kerml_feature(
     }
     emit_multiplicity_modifiers(w, &feature.multiplicity_modifiers);
     if let Some(conjugation) = &feature.conjugates {
-        w.push_str(match conjugation.value.spelling {
-            crate::ast::ConjugationSpelling::Keyword => " conjugates ",
-            crate::ast::ConjugationSpelling::Operator => " ~ ",
-        });
-        w.push_qualified_reference(&format!("{path}/conjugates"), conjugation.value.target)?;
+        emit_feature_conjugation(w, path, &conjugation.value)?;
     }
     for (index, part) in feature.relationship_parts.iter().enumerate() {
         emit_feature_relationship_part(w, &format!("{path}/relationship[{index}]"), &part.value)?;
@@ -458,6 +437,18 @@ pub(crate) fn emit_kerml_feature(
         emit_feature_value(w, value)?;
     }
     emit_calc_body(w, path, &feature.body)
+}
+
+fn emit_feature_conjugation(
+    w: &mut EmitWriter<'_>,
+    path: &str,
+    conjugation: &crate::ast::Conjugation,
+) -> Result<(), EmitError> {
+    w.push_str(match conjugation.spelling {
+        crate::ast::ConjugationSpelling::Keyword => " conjugates ",
+        crate::ast::ConjugationSpelling::Operator => " ~ ",
+    });
+    w.push_qualified_reference(&format!("{path}/conjugates"), conjugation.target)
 }
 
 /// Emit ordered KerML `FeatureSpecialization` alternatives, each with its authored spelling.
@@ -563,12 +554,10 @@ pub(crate) fn emit_kerml_connector_end(
         emit_multiplicity(w, &multiplicity.value)?;
         w.push_char(' ');
     }
-    w.push_qualified_reference(path, end.target)?;
-    if let Some(references) = end.references {
-        w.push_str(" references ");
-        w.push_qualified_reference(&format!("{path}/references"), references)?;
+    if let Some(declared) = &end.declared_name {
+        super::structure::emit_connector_end_name(w, path, declared)?;
     }
-    Ok(())
+    w.push_qualified_reference(path, end.target)
 }
 
 pub(crate) fn emit_kerml_connector_member(
@@ -576,29 +565,68 @@ pub(crate) fn emit_kerml_connector_member(
     path: &str,
     connector: &crate::ast::KermlConnectorMember,
 ) -> Result<(), EmitError> {
+    use crate::ast::KermlConnectorForm;
+
     emit_visibility(w, connector.membership.visibility);
+    if connector.member_span.is_some() {
+        w.push_str("member ");
+    }
+    emit_kerml_feature_prefix(w, path, &connector.prefix)?;
     w.push_str("connector");
     if connector.is_all {
         w.push_str(" all");
     }
-    if let Some(name) = connector.name {
+    let named =
+        connector.identification.name.is_some() || connector.identification.short_name.is_some();
+    if named {
         w.push_char(' ');
-        w.push_declaration_name(&format!("{path}/name"), name)?;
+        emit_identification(w, &connector.identification)?;
     }
     emit_feature_specializations(w, &connector.specializations)?;
     if let Some(multiplicity) = &connector.multiplicity {
-        if connector.name.is_none() && connector.specializations.is_empty() {
-            // `connector [0..1] ...` -- keep the keyword and the multiplicity separated.
+        if !named && connector.specializations.is_empty() {
             w.push_char(' ');
         }
         emit_multiplicity(w, &multiplicity.value)?;
     }
     emit_multiplicity_modifiers(w, &connector.multiplicity_modifiers);
-    if let (Some(from), Some(to)) = (&connector.from, &connector.to) {
-        w.push_str(" from ");
-        emit_kerml_connector_end(w, &format!("{path}/from"), &from.value)?;
-        w.push_str(" to ");
-        emit_kerml_connector_end(w, &format!("{path}/to"), &to.value)?;
+    if let Some(conjugation) = &connector.conjugates {
+        emit_feature_conjugation(w, path, &conjugation.value)?;
+    }
+    for (index, part) in connector.relationship_parts.iter().enumerate() {
+        emit_feature_relationship_part(w, &format!("{path}/relationship[{index}]"), &part.value)?;
+    }
+    match &connector.form {
+        KermlConnectorForm::Feature { value } => {
+            if let Some(value) = value {
+                emit_feature_value(w, value)?;
+            }
+        }
+        KermlConnectorForm::Binary {
+            from_span,
+            from,
+            to,
+            ..
+        } => {
+            w.push_str(if from_span.is_some() { " from " } else { " " });
+            emit_kerml_connector_end(w, &format!("{path}/from"), &from.value)?;
+            w.push_str(" to ");
+            emit_kerml_connector_end(w, &format!("{path}/to"), &to.value)?;
+        }
+        KermlConnectorForm::Nary {
+            first,
+            second,
+            remaining,
+            ..
+        } => {
+            w.push_str(" (");
+            emit_kerml_connector_end(w, path, &first.value)?;
+            for member in std::iter::once(second).chain(remaining) {
+                w.push_str(", ");
+                emit_kerml_connector_end(w, path, &member.end.value)?;
+            }
+            w.push_char(')');
+        }
     }
     emit_calc_body(w, path, &connector.body)
 }
@@ -616,10 +644,12 @@ pub(crate) fn emit_kerml_binding_member(
     if let Some(name) = binding.name {
         w.push_char(' ');
         w.push_declaration_name(&format!("{path}/name"), name)?;
-        if let Some(multiplicity) = &binding.multiplicity {
-            emit_multiplicity(w, &multiplicity.value)?;
-        }
     }
+    emit_feature_specializations(w, &binding.specializations)?;
+    if let Some(multiplicity) = &binding.multiplicity {
+        emit_multiplicity(w, &multiplicity.value)?;
+    }
+    emit_multiplicity_modifiers(w, &binding.multiplicity_modifiers);
     if let Some(pair) = &binding.inline_ends {
         w.push_char(' ');
         if pair.value.of_span.is_some() {
@@ -646,37 +676,33 @@ pub(crate) fn emit_kerml_succession_member(
     succession: &crate::ast::KermlSuccessionMember,
 ) -> Result<(), EmitError> {
     emit_visibility(w, succession.membership.visibility);
-    w.push_str("succession ");
+    w.push_str("succession");
     if succession.is_all {
-        w.push_str("all ");
+        w.push_str(" all");
     }
-    let declared = succession.name.is_some()
-        || !succession.specializations.is_empty()
-        || succession.multiplicity.is_some()
-        || succession.multiplicity_modifiers.is_authored();
-    if declared {
-        w.trim_trailing_space();
-        if let Some(name) = succession.name {
+    if let Some(name) = succession.name {
+        w.push_char(' ');
+        w.push_declaration_name(&format!("{path}/name"), name)?;
+    }
+    emit_feature_specializations(w, &succession.specializations)?;
+    if let Some(multiplicity) = &succession.multiplicity {
+        if succession.name.is_none() && succession.specializations.is_empty() {
             w.push_char(' ');
-            w.push_declaration_name(&format!("{path}/name"), name)?;
         }
-        emit_feature_specializations(w, &succession.specializations)?;
-        if let Some(multiplicity) = &succession.multiplicity {
-            if succession.name.is_none() && succession.specializations.is_empty() {
-                w.push_char(' ');
-            }
-            emit_multiplicity(w, &multiplicity.value)?;
-        }
-        emit_multiplicity_modifiers(w, &succession.multiplicity_modifiers);
-        w.push_str(" first ");
-    } else if succession.first_span.is_some() {
-        w.push_str("first ");
+        emit_multiplicity(w, &multiplicity.value)?;
     }
-    emit_kerml_connector_end(w, &format!("{path}/first"), &succession.first.value)?;
-    w.push_str(" then ");
-    emit_kerml_connector_end(w, &format!("{path}/then"), &succession.then.value)?;
-    w.push_char(';');
-    Ok(())
+    emit_multiplicity_modifiers(w, &succession.multiplicity_modifiers);
+    if let Some(ends) = &succession.inline_ends {
+        w.push_str(if ends.first_span.is_some() {
+            " first "
+        } else {
+            " "
+        });
+        emit_kerml_connector_end(w, &format!("{path}/first"), &ends.first.value)?;
+        w.push_str(" then ");
+        emit_kerml_connector_end(w, &format!("{path}/then"), &ends.then.value)?;
+    }
+    emit_calc_body(w, path, &succession.body)
 }
 
 pub(crate) fn emit_return_decl(w: &mut EmitWriter<'_>, ret: &ReturnDecl) -> Result<(), EmitError> {

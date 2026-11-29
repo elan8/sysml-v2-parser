@@ -1,7 +1,2 @@
 # Parser-oracle ratchet: every corpus file the two parsers do not both accept.
 # Regenerate with `scripts/parser-oracle.sh --update` after triaging the change.
-ours-rejects	kerml/src/examples/Association Examples/ProductSelection_N_ary.kerml
-ours-rejects	kerml/src/examples/Behavior Examples/TakePicture.kerml
-ours-rejects	kerml/src/examples/Simple Tests/Connectors.kerml
-ours-rejects	kerml/src/examples/Variable Feature Examples/Enhancements/TimeVaryingFeaturesEnhanced.kerml
-ours-rejects	kerml/src/examples/Variable Feature Examples/TimeVaryingCarDriver.kerml
