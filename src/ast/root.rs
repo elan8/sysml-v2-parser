@@ -265,7 +265,7 @@ mod serde_tests {
     use crate::ast::visit::mutable::{walk_kerml_binding_member, VisitorMut};
     use crate::ast::{
         Expression, FeatureSpecialization, FilterMember, FlowPayloadClause, InOutDecl,
-        KermlBindingEndPair, KermlBindingMember, PackageBodyElement, Span, SubsettingKind,
+        KermlBindingEndPair, KermlBindingMember, PackageBodyElement, Span,
     };
 
     fn serialize_unvalidated_wire(document: &ParsedDocument) -> serde_json::Value {
@@ -400,7 +400,7 @@ mod serde_tests {
     impl VisitorMut for CorruptCrossSubsetting {
         fn visit_feature_specialization(&mut self, node: &mut FeatureSpecialization) {
             if let FeatureSpecialization::CrossSubsetting(relationship) = node {
-                relationship.value.kind = SubsettingKind::References;
+                relationship.span.offset = usize::MAX;
                 self.0 = true;
             }
         }
@@ -486,7 +486,7 @@ mod serde_tests {
     }
 
     #[test]
-    fn rejects_a_cross_subsetting_with_the_wrong_relationship_kind() {
+    fn rejects_a_cross_subsetting_with_an_out_of_source_span() {
         assert_typed_corruption_is_rejected("feature f crosses target;", |document| {
             let mut corruption = CorruptCrossSubsetting(false);
             apply_visitor(&mut corruption, document);

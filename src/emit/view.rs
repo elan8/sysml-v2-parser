@@ -65,9 +65,11 @@ pub(crate) fn emit_constraint_usage(
     if let Some(redefines) = &usage.redefines {
         super::structure::emit_subsetting_clause(w, &redefines.value)?;
     }
-    if let Some(references) = &usage.references {
-        super::structure::emit_subsetting_clause(w, &references.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
     emit_constraint_body(w, path, &usage.body)
 }
 
@@ -142,7 +144,7 @@ pub(crate) fn emit_constraint_body_element(
             // Keyword-less `:>> target = …` inside `require name { … }` (validation `10c`).
             if a.value.redefines.is_some()
                 && a.value.subsets.is_none()
-                && a.value.references.is_none()
+                && a.value.references.is_empty()
                 && a.value.direction.is_none()
                 && !a.value.is_end
                 && a.value.short_name.is_none()
@@ -217,9 +219,13 @@ pub(crate) fn emit_calc_usage(
     if let Some(subsets) = &usage.subsets {
         super::structure::emit_subsetting_clause(w, &subsets.value)?;
     }
-    if let Some(references) = &usage.references {
+    if !usage.references.is_empty() {
         w.trim_trailing_space();
-        super::structure::emit_subsetting_clause(w, &references.value)?;
+        super::structure::emit_single_target_subsettings(
+            w,
+            crate::ast::SubsettingKind::References,
+            &usage.references,
+        )?;
     }
     if let Some(value) = &usage.value {
         emit_feature_value(w, value)?;
@@ -471,9 +477,21 @@ pub(crate) fn emit_feature_specializations(
                     emit_expression(w, &value.value)?;
                 }
             }
-            crate::ast::FeatureSpecialization::ReferenceSubsetting(relationship)
-            | crate::ast::FeatureSpecialization::CrossSubsetting(relationship)
-            | crate::ast::FeatureSpecialization::Redefinition(relationship) => {
+            crate::ast::FeatureSpecialization::ReferenceSubsetting(relationship) => {
+                super::structure::emit_single_target_subsettings(
+                    w,
+                    crate::ast::SubsettingKind::References,
+                    std::slice::from_ref(relationship),
+                )?;
+            }
+            crate::ast::FeatureSpecialization::CrossSubsetting(relationship) => {
+                super::structure::emit_single_target_subsettings(
+                    w,
+                    crate::ast::SubsettingKind::Crosses,
+                    std::slice::from_ref(relationship),
+                )?;
+            }
+            crate::ast::FeatureSpecialization::Redefinition(relationship) => {
                 emit_subsetting_clause(w, &relationship.value)?
             }
         }
@@ -909,12 +927,19 @@ pub(crate) fn emit_view_usage(
         super::structure::emit_multiplicity(w, &mult.value)?;
     }
     emit_multiplicity_modifiers(w, &usage.multiplicity_modifiers);
-    for relationship in [&usage.subsets, &usage.references, &usage.crosses]
-        .into_iter()
-        .flatten()
-    {
-        emit_subsetting_clause(w, &relationship.value)?;
+    if let Some(clause) = &usage.subsets {
+        emit_subsetting_clause(w, &clause.value)?;
     }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::Crosses,
+        &usage.crosses,
+    )?;
     if !target_first {
         if let Some(redefines) = &usage.redefines {
             emit_subsetting_clause(w, &redefines.value)?;
@@ -1230,9 +1255,11 @@ pub(crate) fn emit_rendering_usage(
     if let Some(subsets) = &usage.subsets {
         emit_subsetting_clause(w, &subsets.value)?;
     }
-    if let Some(references) = &usage.references {
-        super::structure::emit_subsetting_clause(w, &references.value)?;
-    }
+    super::structure::emit_single_target_subsettings(
+        w,
+        crate::ast::SubsettingKind::References,
+        &usage.references,
+    )?;
     if let Some(value) = &usage.value {
         emit_feature_value(w, value)?;
     }

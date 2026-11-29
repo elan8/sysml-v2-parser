@@ -265,17 +265,11 @@ impl Visitor for ProvenanceValidator<'_> {
             return;
         }
         let relationship = match node {
-            FeatureSpecialization::Typing(_) => None,
+            FeatureSpecialization::Typing(_)
+            | FeatureSpecialization::ReferenceSubsetting(_)
+            | FeatureSpecialization::CrossSubsetting(_) => None,
             FeatureSpecialization::Subsetting { relationship, .. } => {
                 Some((relationship, SubsettingKind::Subsets, "subsetting"))
-            }
-            FeatureSpecialization::ReferenceSubsetting(relationship) => Some((
-                relationship,
-                SubsettingKind::References,
-                "reference subsetting",
-            )),
-            FeatureSpecialization::CrossSubsetting(relationship) => {
-                Some((relationship, SubsettingKind::Crosses, "cross subsetting"))
             }
             FeatureSpecialization::Redefinition(relationship) => {
                 Some((relationship, SubsettingKind::Redefines, "redefinition"))

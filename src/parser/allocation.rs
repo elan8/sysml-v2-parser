@@ -152,7 +152,7 @@ pub(crate) fn allocate_usage(input: Input<'_>) -> IResult<Input<'_>, Node<Alloca
                 typing: None,
                 subsets: None,
                 redefines: None,
-                references: None,
+                references: Vec::new(),
                 source: Some(source),
                 target: Some(target),
                 nary_ends: Vec::new(),

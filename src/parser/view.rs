@@ -778,7 +778,7 @@ pub(crate) fn rendering_usage(input: Input<'_>) -> IResult<Input<'_>, Node<Rende
     let (input, leading_redefines) =
         opt(preceded(ws_and_notes, crate::parser::usage::redefinition)).parse(input)?;
     let (input, leading_references) =
-        opt(crate::parser::usage::reference_subsetting).parse(input)?;
+        nom::multi::many0(crate::parser::usage::reference_subsetting).parse(input)?;
     let (input, leading_multiplicity) = opt(preceded(
         ws_and_notes,
         crate::parser::usage::multiplicity_node,
@@ -805,8 +805,11 @@ pub(crate) fn rendering_usage(input: Input<'_>) -> IResult<Input<'_>, Node<Rende
         opt(preceded(ws_and_notes, crate::parser::usage::subsetting)).parse(input)?;
     let subsets = subsets.map(|(target, _value)| target);
     let (input, trailing_references) =
-        opt(crate::parser::usage::reference_subsetting).parse(input)?;
-    let references = crate::parser::usage::merge_groups(leading_references, trailing_references);
+        nom::multi::many0(crate::parser::usage::reference_subsetting).parse(input)?;
+    let references = crate::parser::usage::append_single_target_subsettings(
+        leading_references,
+        trailing_references,
+    );
     // Optional value clause: `= columnView.viewRendering` (Systems Library `Views.sysml`).
     let (input, value) = opt(crate::parser::feature_value::feature_value_part).parse(input)?;
     let (input, body) = rendering_usage_body(input)?;

@@ -129,14 +129,6 @@ pub(crate) fn end_decl(input: Input<'_>) -> IResult<Input<'_>, Node<EndDecl>> {
     if header.subsetting_value.is_some()
         || header.intersects.is_some()
         || header.multiplicity_modifiers.is_authored()
-        || header
-            .references
-            .as_ref()
-            .is_some_and(|clause| clause.value.target.len() != 1)
-        || header
-            .crosses
-            .as_ref()
-            .is_some_and(|clause| clause.value.target.len() != 1)
     {
         return Err(nom::Err::Error(nom::error::Error::new(
             input,
@@ -149,12 +141,7 @@ pub(crate) fn end_decl(input: Input<'_>) -> IResult<Input<'_>, Node<EndDecl>> {
         .as_ref()
         .and_then(|typing| typing.value.target.first())
         .and_then(|target| input.extra.reference_span(*target))
-        .or_else(|| {
-            header
-                .references
-                .as_ref()
-                .map(|references| references.value.span)
-        });
+        .or_else(|| header.references.first().map(|references| references.span));
     Ok((
         input,
         node_from_to(

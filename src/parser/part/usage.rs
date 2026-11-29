@@ -100,9 +100,14 @@ fn part_usage_inner(input: Input<'_>) -> IResult<Input<'_>, Node<PartUsage>> {
             header.subsetting_value = header.subsetting_value.or(value);
         }
         header.redefines = crate::parser::usage::merge_groups(header.redefines, trailing.redefines);
-        header.references =
-            crate::parser::usage::merge_groups(header.references, trailing.references);
-        header.crosses = crate::parser::usage::merge_groups(header.crosses, trailing.crosses);
+        header.references = crate::parser::usage::append_single_target_subsettings(
+            header.references,
+            trailing.references,
+        );
+        header.crosses = crate::parser::usage::append_single_target_subsettings(
+            header.crosses,
+            trailing.crosses,
+        );
         header.intersects =
             crate::parser::usage::merge_groups(header.intersects, trailing.intersects);
         input
@@ -127,8 +132,8 @@ fn part_usage_inner(input: Input<'_>) -> IResult<Input<'_>, Node<PartUsage>> {
                     .subsets
                     .map(|relationship| (relationship, header.subsetting_value)),
                 redefines: header.redefines,
-                references: header.references.map(Box::new),
-                crosses: header.crosses.map(Box::new),
+                references: header.references,
+                crosses: header.crosses,
                 intersects: header.intersects.map(Box::new),
                 value,
                 body,
@@ -1117,7 +1122,7 @@ fn interface_usage_inner(input: Input<'_>) -> IResult<Input<'_>, Node<InterfaceU
     }
     // BNF: the bare `InterfacePart` alternative (no `connect` keyword) is only legal when there
     // is no preceding `UsageDeclaration` at all -- i.e. no name and no type were captured above.
-    if !declared && references.is_none() {
+    if !declared && references.is_empty() {
         if let Ok((after_part, part)) = interface_part(input) {
             let (input, body) = interface_usage_body(after_part)?;
             return Ok((
@@ -1877,7 +1882,7 @@ pub(crate) fn exhibit_state_as_state_usage(
         // §6 G18: previously dropped, which silently lost the redefinition target of
         // `exhibit <name> :>> <target>;`.
         redefines: exhibit.value.redefines,
-        references: None,
+        references: Vec::new(),
         body_modifier: exhibit.value.body_modifier,
         body: exhibit.value.body,
         // GH-27: `ExhibitState` now carries its own `membership` (visibility prefix), so thread

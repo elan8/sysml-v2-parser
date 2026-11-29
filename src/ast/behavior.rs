@@ -176,8 +176,8 @@ pub struct UsageDeclaration {
     pub multiplicity_modifiers: MultiplicityModifiers,
     pub subsets: Option<(Node<SubsettingRelationship>, Option<Node<Expression>>)>,
     pub redefines: Option<Node<SubsettingRelationship>>,
-    pub references: Option<Node<SubsettingRelationship>>,
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     pub intersects: Option<Node<SubsettingRelationship>>,
 }
 
@@ -469,7 +469,7 @@ pub struct ActionUsage {
     /// Optional `redefines` / `:>>` clause.
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// Authored reference subsetting (`::>` or `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// `ValuePart` of `ActionUsageDeclaration = UsageDeclaration ValuePart?` (SysML BNF
     /// `ActionUsageDeclaration`), e.g. `action :>> generateTorque = generateTorque4Cyl;`. The slot
     /// was missing, so an action usage with a value was recovered as an unexpected token.
@@ -1114,7 +1114,7 @@ pub struct AllocationUsage {
     /// `:>>` redefines clause. See `subsets`.
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// Authored reference subsetting (`::>` or `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Typed `allocate <end> to <end>` ends (spec42 gap 27): each end is an optional
     /// multiplicity plus an arena-backed feature chain with an optional `::>`/`references`
     /// end-name split, the same shape connector members use -- previously opaque
@@ -1327,7 +1327,7 @@ pub struct StateUsage {
     /// Optional `redefines` / `:>>` clause.
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// Authored reference subsetting (`::>` or `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Authored `parallel`/`initial` modifier before the body, with its keyword span. See
     /// [`StateBodyModifier`].
     pub body_modifier: Option<Node<StateBodyModifier>>,

@@ -134,7 +134,7 @@ fn keyword_less_ends_stay_end_declarations() {
     assert!(
         matches!(&hub.value.identity, EndIdentity::Declaration(name) if doc.declaration_name(*name) == Some("hub"))
     );
-    assert!(hub.value.references.is_some());
+    assert_eq!(hub.value.references.len(), 1);
     assert!(hub.value.typing.is_none());
 
     let ConnectionDefBodyElement::EndDecl(source) = &elements[1] else {

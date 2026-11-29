@@ -1111,11 +1111,12 @@ pub(crate) fn bare_comma_sequence_diagnostic(
     let window = local_statement_window(fragment);
     let mut depth: i32 = 0;
     let mut has_assign = false;
-    for &b in window {
+    for (index, &b) in window.iter().enumerate() {
         match b {
             b'(' | b'[' | b'{' => depth += 1,
             b')' | b']' | b'}' => depth = depth.saturating_sub(1),
-            b'=' if depth == 0 => has_assign = true,
+            // The cross-subsetting operator `=>` starts with the same byte as assignment.
+            b'=' if depth == 0 && window.get(index + 1) != Some(&b'>') => has_assign = true,
             b',' if depth == 0 && has_assign => {
                 return Some((
                     "bare_comma_in_feature_value",

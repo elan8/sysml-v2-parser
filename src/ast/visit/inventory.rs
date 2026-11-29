@@ -155,6 +155,11 @@ macro_rules! ast_traversal {
                 walk_subsetting_relationship(self, node)
             }
 
+            /// Visits one authored reference or cross subsetting.
+            fn visit_single_target_subsetting(&mut self, node: &$($mutability)? Node<SingleTargetSubsetting>) {
+                walk_single_target_subsetting(self, node)
+            }
+
             /// Visits [`ConnectionEnd`]; the default implementation walks its children.
             fn visit_connection_end(&mut self, node: &$($mutability)? Node<ConnectionEnd>) {
                 walk_connection_end(self, node)
@@ -1924,6 +1929,14 @@ macro_rules! ast_traversal {
             visitor.leave_node(&$($mutability)? node.span);
         }
 
+        pub fn walk_single_target_subsetting<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<SingleTargetSubsetting>) {
+            visitor.enter_node(&$($mutability)? node.span);
+            visitor.visit_span(&$($mutability)? node.span);
+            let SingleTargetSubsetting { target, spelling: _ } = &$($mutability)? node.value;
+            visitor.visit_qualified_reference(target);
+            visitor.leave_node(&$($mutability)? node.span);
+        }
+
         fn walk_connector_end_name<V: $Visitor>(visitor: &mut V, name: &$($mutability)? ConnectorEndName) {
             visitor.visit_declaration_name(&$($mutability)? name.name);
             match &$($mutability)? name.operator {
@@ -2892,11 +2905,11 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = intersects {
                 visitor.visit_subsetting_relationship(inner);
@@ -3151,7 +3164,13 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            for inner in [references, crosses, intersects].into_iter().flatten() {
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
+            }
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
+            }
+            if let Some(inner) = intersects {
                 visitor.visit_subsetting_relationship(inner);
             }
             if let Some(inner) = value {
@@ -3615,11 +3634,11 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = intersects {
                 visitor.visit_subsetting_relationship(inner);
@@ -3672,11 +3691,11 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = intersects {
                 visitor.visit_subsetting_relationship(inner);
@@ -3812,11 +3831,11 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = intersects {
                 visitor.visit_subsetting_relationship(inner);
@@ -3999,8 +4018,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = typing {
                 visitor.visit_typing_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = subsets {
                 visitor.visit_subsetting_relationship(inner);
@@ -4011,8 +4030,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = type_ref_span {
                 visitor.visit_span(inner);
@@ -4373,11 +4392,11 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = intersects {
                 visitor.visit_subsetting_relationship(inner);
@@ -4443,11 +4462,11 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = intersects {
                 visitor.visit_subsetting_relationship(inner);
@@ -4923,8 +4942,8 @@ macro_rules! ast_traversal {
                     if let Some(inner) = subsets {
                         visitor.visit_subsetting_relationship(inner);
                     }
-                    if let Some(inner) = references {
-                        visitor.visit_subsetting_relationship(inner);
+                    for inner in references {
+                        visitor.visit_single_target_subsetting(inner);
                     }
                     if let Some(inner) = redefines {
                         visitor.visit_subsetting_relationship(inner);
@@ -4961,8 +4980,8 @@ macro_rules! ast_traversal {
                     if let Some(inner) = subsets {
                         visitor.visit_subsetting_relationship(inner);
                     }
-                    if let Some(inner) = references {
-                        visitor.visit_subsetting_relationship(inner);
+                    for inner in references {
+                        visitor.visit_single_target_subsetting(inner);
                     }
                     if let Some(inner) = redefines {
                         visitor.visit_subsetting_relationship(inner);
@@ -5621,8 +5640,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = subsets {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
@@ -6081,8 +6100,8 @@ macro_rules! ast_traversal {
                 if let Some(value) = value { visitor.visit_expression(value); }
             }
             if let Some(inner) = redefines { visitor.visit_subsetting_relationship(inner); }
-            if let Some(inner) = references { visitor.visit_subsetting_relationship(inner); }
-            if let Some(inner) = crosses { visitor.visit_subsetting_relationship(inner); }
+            for inner in references { visitor.visit_single_target_subsetting(inner); }
+            for inner in crosses { visitor.visit_single_target_subsetting(inner); }
             if let Some(inner) = intersects { visitor.visit_subsetting_relationship(inner); }
             visitor.leave_node(&$($mutability)? node.span);
         }
@@ -6172,8 +6191,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = name {
                 visitor.visit_declaration_name(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = typing {
                 visitor.visit_typing_relationship(inner);
@@ -6421,8 +6440,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = subsets {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
@@ -6660,11 +6679,11 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = intersects {
                 visitor.visit_subsetting_relationship(inner);
@@ -6786,11 +6805,11 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = value {
                 visitor.visit_feature_value(inner);
@@ -6850,8 +6869,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = subsets {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             let _ = is_abstract;
             let _ = is_variation;
@@ -6883,8 +6902,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = subsets {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = short_name {
                 visitor.visit_declaration_name(inner);
@@ -6911,8 +6930,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = name {
                 visitor.visit_declaration_name(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = typing {
                 visitor.visit_typing_relationship(inner);
@@ -7574,8 +7593,8 @@ macro_rules! ast_traversal {
                 visitor.visit_declaration_name(inner);
             }
             if let Some(inner) = short_name { visitor.visit_declaration_name(inner); }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = typing {
                 visitor.visit_typing_relationship(inner);
@@ -7696,8 +7715,8 @@ macro_rules! ast_traversal {
                     visitor.visit_qualified_reference(inner);
                 }
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = value {
                 visitor.visit_feature_value(inner);
@@ -8084,11 +8103,11 @@ macro_rules! ast_traversal {
             if let Some(inner) = subsets {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
-            if let Some(inner) = crosses {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in crosses {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
@@ -8224,8 +8243,8 @@ macro_rules! ast_traversal {
             if let Some(inner) = redefines {
                 visitor.visit_subsetting_relationship(inner);
             }
-            if let Some(inner) = references {
-                visitor.visit_subsetting_relationship(inner);
+            for inner in references {
+                visitor.visit_single_target_subsetting(inner);
             }
             if let Some(inner) = value {
                 visitor.visit_feature_value(inner);
@@ -8421,8 +8440,8 @@ macro_rules! ast_traversal {
                     if let Some(value) = value { visitor.visit_expression(value); }
                 }
                 FeatureSpecialization::ReferenceSubsetting(inner)
-                | FeatureSpecialization::CrossSubsetting(inner)
-                | FeatureSpecialization::Redefinition(inner) => visitor.visit_subsetting_relationship(inner),
+                | FeatureSpecialization::CrossSubsetting(inner) => visitor.visit_single_target_subsetting(inner),
+                FeatureSpecialization::Redefinition(inner) => visitor.visit_subsetting_relationship(inner),
             }
         }
 

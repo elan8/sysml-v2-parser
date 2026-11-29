@@ -308,8 +308,14 @@ fn occurrence_usage_tail(
         .map(|(name, _filter)| name)
         .or_else(|| leading_clauses.subsets.map(|(name, _filter)| name));
     let redefines = trailing_clauses.redefines.or(leading_clauses.redefines);
-    let references = trailing_clauses.references.or(leading_clauses.references);
-    let crosses = trailing_clauses.crosses.or(leading_clauses.crosses);
+    let references = crate::parser::usage::append_single_target_subsettings(
+        leading_clauses.references,
+        trailing_clauses.references,
+    );
+    let crosses = crate::parser::usage::append_single_target_subsettings(
+        leading_clauses.crosses,
+        trailing_clauses.crosses,
+    );
     let intersects = trailing_clauses.intersects.or(leading_clauses.intersects);
     Ok((
         input,

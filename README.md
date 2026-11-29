@@ -50,6 +50,9 @@ KerML connectors expose their declaration alternative as `KermlConnectorForm`. W
 connector end declares a name, read `declared_name` for its identification and operator
 spelling and `target` for the referenced feature.
 
+Reference and cross subsettings are ordered lists of `SingleTargetSubsetting` nodes.
+Each authored `::>`, `references`, `=>`, or `crosses` clause contributes one target.
+
 ## Conformance
 
 The grammar is pinned in [`docs/conformance-target`](docs/conformance-target) and exposed as

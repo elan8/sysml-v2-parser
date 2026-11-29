@@ -203,9 +203,9 @@ pub struct SubjectDecl {
     /// `:>>` / `redefines` relationship from `FeatureSpecializationPart`.
     pub redefines: Option<Node<crate::ast::SubsettingRelationship>>,
     /// `::>` / `references` relationship from `FeatureSpecializationPart`.
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// `=>` / `crosses` relationship from `FeatureSpecializationPart`.
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// `intersects` relationship accepted by the shared feature-header production.
     pub intersects: Option<Node<SubsettingRelationship>>,
     pub multiplicity: Option<Node<Multiplicity>>,
@@ -364,9 +364,9 @@ pub struct SatisfyRequirementUsage {
     /// `FeatureSpecialization`'s `Redefinitions` clause (`:>>` / `redefines`).
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// `FeatureSpecialization`'s `References` clause (`::>` / `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// `FeatureSpecialization`'s `Crosses` clause (`crosses`).
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// `ValuePart?` -- an `=` / `:=` / `default` binding on the satisfied requirement.
     pub value: Option<Node<FeatureValue>>,
     /// `( 'by' ownedRelationship += SatisfactionSubjectMember )?`.
@@ -448,7 +448,7 @@ pub struct RequirementUsage {
     pub subsets: Option<Node<SubsettingRelationship>>,
     /// Reference subsetting after `::>` / `references` (validation `08`:
     /// `requirement references vehicleMass1 { … }`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// True for `abstract requirement ...`.
     pub is_abstract: bool,
     /// True for `variation requirement ...` (§6 G5) — a variation point whose body holds
@@ -501,7 +501,7 @@ pub struct ItemUsage {
     /// parsed by the shared usage header and discarded.
     pub subsets: Option<Node<SubsettingRelationship>>,
     /// Authored reference subsetting (`::>` or `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Short name from `< ... >` when present. See `crate::ast::AttributeUsage::short_name`.
     pub short_name: Option<DeclarationName>,
     pub multiplicity: Option<Node<Multiplicity>>,
@@ -530,7 +530,7 @@ pub struct EnumerationUsage {
     pub typing: Option<Node<crate::ast::TypingRelationship>>,
     pub multiplicity: Option<Node<Multiplicity>>,
     /// Authored reference subsetting (`::>` or `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// `ValuePart`: `enum size : SizeChoice = SizeChoice::small;` (`Usage` admits it).
     pub value: Option<Node<crate::ast::FeatureValue>>,
     pub body: AttributeBody,

@@ -2818,7 +2818,7 @@ end b : B;
 /// rather than reference subsetting, and `end name references target;` (the keyword spelling of
 /// the same `::>` operator, per `references_operator`) wasn't accepted at all -- it fell through
 /// to recovery. Both spellings should now produce a structured `SubsettingRelationship` with
-/// `kind: References` on `EndDecl.references`, and `end name : Type;` typing must still work.
+/// A single-target clause on `EndDecl.references`, and `end name : Type;` typing must still work.
 #[test]
 fn test_connection_end_decl_accepts_references_reference_subsetting() {
     let input = r#"package test {
@@ -2870,12 +2870,10 @@ end systemOfInterest references theSystem;
     };
     assert_eq!(result.document.declaration_name(*party_name), Some("party"));
     assert!(party.typing.is_none());
-    let party_refs = party
-        .references
-        .as_ref()
-        .expect("`::>` end should populate structured references");
-    assert_eq!(party_refs.value.kind, SubsettingKind::References);
-    assert_eq!(party_refs.value.target.len(), 1);
+    let [party_refs] = party.references.as_slice() else {
+        panic!("expected exactly one reference subsetting on the first end");
+    };
+    assert_eq!(party_refs.value.spelling, SubsettingSpelling::Operator);
 
     let ConnectionDefBodyElement::EndDecl(system_of_interest) = &system_element.value else {
         panic!("expected second body element to be an end declaration");
@@ -2889,16 +2887,14 @@ end systemOfInterest references theSystem;
         Some("systemOfInterest")
     );
     assert!(system_of_interest.typing.is_none());
-    let soi_refs = system_of_interest
-        .references
-        .as_ref()
-        .expect("`references` keyword end should populate structured references");
-    assert_eq!(soi_refs.value.kind, SubsettingKind::References);
-    assert_eq!(soi_refs.value.target.len(), 1);
+    let [soi_refs] = system_of_interest.references.as_slice() else {
+        panic!("expected exactly one reference subsetting on the second end");
+    };
+    assert_eq!(soi_refs.value.spelling, SubsettingSpelling::Keyword);
 }
 
 /// GH-19 contrast case: plain `end name : Type;` typing must be unaffected by the reference-
-/// subsetting addition -- `references` stays `None` and `typing` remains populated.
+/// subsetting addition -- `references` stays empty and `typing` remains populated.
 #[test]
 fn test_connection_end_decl_typing_form_unaffected() {
     let input = "package P {\npart def A;\nconnection def C {\nend a : A;\n}\n}";
@@ -2926,7 +2922,7 @@ fn test_connection_end_decl_typing_form_unaffected() {
     };
     assert!(end.typing.is_some());
     assert!(
-        end.references.is_none(),
+        end.references.is_empty(),
         "`:` typing form must not populate references"
     );
 }
@@ -2988,12 +2984,7 @@ end consumer references b;
             })
             .unwrap_or_else(|| panic!("expected `{expected_name}` end"));
         assert!(end.typing.is_none());
-        let refs = end
-            .references
-            .as_ref()
-            .unwrap_or_else(|| panic!("`{expected_name}` end should populate references"));
-        assert_eq!(refs.value.kind, SubsettingKind::References);
-        assert_eq!(refs.value.target.len(), 1);
+        assert_eq!(end.references.len(), 1, "one subsetting on {expected_name}");
     }
 }
 
@@ -3026,7 +3017,7 @@ fn test_interface_end_decl_typing_form_unaffected() {
     };
     assert!(end.typing.is_some());
     assert!(
-        end.references.is_none(),
+        end.references.is_empty(),
         "`:` typing form must not populate references"
     );
 }

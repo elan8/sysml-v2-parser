@@ -840,8 +840,7 @@ pub enum SubsettingKind {
     Intersects,
 }
 
-/// A subsetting-family relationship target: subsetting, reference subsetting, redefinition, or
-/// cross subsetting, e.g. the `rearWheel` in `subsets wheel = rearWheel[1]` (PAR-004 item 2).
+/// A relationship clause that can name several targets, such as `subsets` or `redefines`.
 ///
 /// Owners represent the grammar production they accept: fixed-cardinality usage headers keep
 /// distinct typed slots, while repeatable KerML feature specializations keep ordered enum
@@ -850,7 +849,7 @@ pub enum SubsettingKind {
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SubsettingRelationship {
-    /// The subsetted/redefined/crossed target(s), e.g. `[rearWheel]`. A clause can name more than
+    /// The subsetted or redefined targets, e.g. `[rearWheel]`. A clause can name more than
     /// one comma-separated target; almost always has exactly one element -- use
     /// [`SubsettingRelationship::first_target`] for that common case.
     pub target: Vec<QualifiedReferenceId>,
@@ -887,6 +886,15 @@ impl SubsettingRelationship {
 }
 
 impl Eq for SubsettingRelationship {}
+
+/// One authored reference-subsetting or cross-subsetting clause.
+/// The owning field or specialization variant determines the relationship kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct SingleTargetSubsetting {
+    pub target: QualifiedReferenceId,
+    pub spelling: SubsettingSpelling,
+}
 
 /// A connector/interface endpoint, wrapping the endpoint's path expression with its own span
 /// (PAR-004 item 3). Distinguishes an endpoint from an arbitrary standalone

@@ -304,9 +304,9 @@ pub struct ConnectionUsageMember {
     /// `Redefinitions` (`:>>` / `redefines`).
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// `References` (`::>` / `references`).
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// `Crosses` (`=>` / `crosses`).
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// `intersects` clause.
     pub intersects: Option<Node<SubsettingRelationship>>,
     /// `ValuePart?`.
@@ -580,8 +580,8 @@ pub struct PartUsage {
     pub subsets: Option<(Node<SubsettingRelationship>, Option<Node<Expression>>)>,
     /// Redefines target, e.g. `frontAxleAssembly` or `vehicle1::mass`.
     pub redefines: Option<Node<SubsettingRelationship>>,
-    pub references: Option<Box<Node<SubsettingRelationship>>>,
-    pub crosses: Option<Box<Node<SubsettingRelationship>>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     pub intersects: Option<Box<Node<SubsettingRelationship>>>,
     /// Value expression (= expr, default = expr, := expr).
     pub value: Option<Node<FeatureValue>>,
@@ -1097,9 +1097,9 @@ pub struct AttributeUsage {
     /// Redefines target, e.g. `Vehicle::mass`.
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// References target after `::>` / `references`.
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Crosses target after `=>` / `crosses`.
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Intersects target(s) after `intersects`.
     pub intersects: Option<Node<SubsettingRelationship>>,
     /// Value expression.
@@ -1187,9 +1187,9 @@ pub struct DefaultReferenceUsage {
     /// Optional `:>>` redefinition clause (GH-87), same shorthand position as `subsets`.
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// Optional `::>` / `references` relationship.
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Optional `=>` / `crosses` relationship.
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Optional `intersects` relationship.
     pub intersects: Option<Node<SubsettingRelationship>>,
     /// Optional feature value after `=` / `default`.
@@ -1329,9 +1329,9 @@ pub struct PortUsage {
     pub subsets: Option<(Node<SubsettingRelationship>, Option<Node<Expression>>)>,
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// References target after `::>` / `references`.
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Crosses target after `=>` / `crosses`.
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Intersects target(s) after `intersects`.
     pub intersects: Option<Node<SubsettingRelationship>>,
     /// `= expr` / `:= expr` feature value (§6 G11). A port usage carrying a value is the
@@ -1553,7 +1553,7 @@ pub struct EndDecl {
     /// it must not be modeled as typing (`endType`) downstream. Also populated when `::>`
     /// *trails* an explicit `: Type` instead of replacing it, e.g. `end p3: P ::> p.p1;`.
     /// `None` when no reference-subsetting clause was written at all.
-    pub references: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Ordinary subsetting (`:>` or `subsets`), independent of reference subsetting.
     pub subsets: Option<Node<SubsettingRelationship>>,
     /// Optional multiplicity after the type/reference target, e.g. `[1]` in `end hub ::>
@@ -1566,7 +1566,7 @@ pub struct EndDecl {
     /// `None` when no redefinition was written.
     pub redefines: Option<Node<SubsettingRelationship>>,
     /// `crosses` cross-subsetting clause trailing the `: Type` typed form. `None` when absent.
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     /// Span of the type/reference target after `:`/`::>`/`references` (for semantic tokens).
     pub type_ref_span: Option<Span>,
 }
@@ -1964,8 +1964,8 @@ pub struct EnumeratedValue {
     /// attached to the relationship slot that owns it rather than duplicating a feature value.
     pub subsets: Option<(Node<SubsettingRelationship>, Option<Node<Expression>>)>,
     pub redefines: Option<Node<SubsettingRelationship>>,
-    pub references: Option<Node<SubsettingRelationship>>,
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     pub intersects: Option<Node<SubsettingRelationship>>,
     pub value: Option<Node<FeatureValue>>,
     pub body: PartUsageBody,
@@ -2034,8 +2034,8 @@ pub struct OccurrenceUsage {
     pub multiplicity: Option<Node<Multiplicity>>,
     pub subsets: Option<Node<SubsettingRelationship>>,
     pub redefines: Option<Node<SubsettingRelationship>>,
-    pub references: Option<Node<SubsettingRelationship>>,
-    pub crosses: Option<Node<SubsettingRelationship>>,
+    pub references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
+    pub crosses: Vec<Node<crate::ast::SingleTargetSubsetting>>,
     pub intersects: Option<Node<SubsettingRelationship>>,
     /// Optional value clause (BNF `ValuePart`), e.g. `in occurrence terminatedOccurrence
     /// default that as Occurrence { ... }` (Systems Library `Actions.sysml`).
@@ -2327,7 +2327,7 @@ pub enum InterfaceUsage {
         multiplicity_modifiers: crate::ast::MultiplicityModifiers,
         subsets: Option<Node<SubsettingRelationship>>,
         redefines: Option<Node<SubsettingRelationship>>,
-        references: Option<Node<SubsettingRelationship>>,
+        references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
         part: Node<InterfacePart>,
         /// The `InterfaceBody`, delimiters included. Was a `ConnectBody` marker beside a separate
         /// element list -- one body fact in two fields, with no span for either brace.
@@ -2368,7 +2368,7 @@ pub enum InterfaceUsage {
         multiplicity_modifiers: crate::ast::MultiplicityModifiers,
         subsets: Option<Node<SubsettingRelationship>>,
         redefines: Option<Node<SubsettingRelationship>>,
-        references: Option<Node<SubsettingRelationship>>,
+        references: Vec<Node<crate::ast::SingleTargetSubsetting>>,
         /// See [`InterfaceUsage::TypedConnect`]'s body.
         body: Body<InterfaceUsageBodyElement>,
     },
