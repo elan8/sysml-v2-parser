@@ -337,8 +337,11 @@ pub(crate) fn emit_verify_requirement(
         w.push_str(" :>> ");
         w.push_qualified_reference(&format!("{path}/redefines"), *redefines)?;
     }
-    w.push_char(';');
-    Ok(())
+    let body = v.body.as_deref().ok_or_else(|| EmitError::Unsupported {
+        path: path.into(),
+        construct: "missing requirement verification body".into(),
+    })?;
+    emit_requirement_body(w, path, body)
 }
 
 fn emit_subject_decl(w: &mut EmitWriter<'_>, subject: &SubjectDecl) -> Result<(), EmitError> {

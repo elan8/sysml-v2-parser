@@ -500,6 +500,9 @@ pub(crate) fn emit_action_def_body_element(
             super::view::emit_assert_constraint(w, path, &a.value)
         }
         ActionDefBodyElement::StateUsage(s) => emit_state_usage(w, path, &s.value),
+        ActionDefBodyElement::ConstraintUsage(c) => {
+            super::view::emit_constraint_usage(w, path, &c.value)
+        }
         ActionDefBodyElement::DefaultReferenceUsage(d) => {
             structure::emit_default_reference_usage(w, path, &d.value)
         }

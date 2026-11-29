@@ -63,6 +63,7 @@ const ACTION_BODY_STARTERS: &[&[u8]] = &[
     b"action",
     b"attribute",
     b"calc",
+    b"constraint",
     b"event",
     b"part",
     b"item",
@@ -331,6 +332,7 @@ fn first_merge_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<FirstMe
         | ActionDefBodyElement::PartUsage(_)
         | ActionDefBodyElement::ItemUsage(_)
         | ActionDefBodyElement::AssertConstraint(_)
+        | ActionDefBodyElement::ConstraintUsage(_)
         | ActionDefBodyElement::OccurrenceUsage(_)
         | ActionDefBodyElement::Assign(_)
         | ActionDefBodyElement::ForLoop(_)
@@ -862,6 +864,10 @@ pub(crate) fn action_def_body_element(
         let (next, member) = annotating_member_stmt(start)?;
         let elem = ActionDefBodyElement::Annotating(member);
         return Ok((next, node_from_to(start, next, elem)));
+    }
+    if let Ok((next, usage)) = crate::parser::constraint::constraint_usage(start) {
+        let element = ActionDefBodyElement::ConstraintUsage(Box::new(usage));
+        return Ok((next, node_from_to(start, next, element)));
     }
     if let Ok((next, member)) =
         crate::parser::span::reference_transaction(start, crate::parser::part::part_def)

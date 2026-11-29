@@ -285,6 +285,9 @@ pub struct VerifyRequirementMember {
     pub target: Option<QualifiedReferenceId>,
     /// Redefinition target after `:>>` (`verify vehicleMassRequirement :>> massRequirement;`).
     pub redefines: Option<QualifiedReferenceId>,
+    /// The authored body of the reference shorthand. The explicit form owns its body in
+    /// `requirement`.
+    pub body: Option<Box<RequirementDefBody>>,
 }
 
 /// `SatisfyRequirementUsage` (SysML v2 textual notation, clause 8.2.2.21.2).

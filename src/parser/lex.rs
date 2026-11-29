@@ -321,6 +321,7 @@ pub(crate) const CALC_DEF_BODY_STARTERS: &[&[u8]] = &[
     b"ref",
     b"calc",
     b"part",
+    b"constraint",
     // KerML `TypeBodyElement` owns `AliasMember` directly (textual BNF 431-438), while a
     // SysML `CalculationBody` reaches it through `ActionBodyItem -> NonBehaviorBodyItem`
     // (SysML textual BNF 1359-1368, 901-917). Keep recovery from swallowing a valid alias
