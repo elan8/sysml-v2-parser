@@ -1137,6 +1137,24 @@ fn emit_state_def_body_element(
         }
         StateDefBodyElement::PartUsage(p) => structure::emit_part_usage(w, path, &p.value),
         StateDefBodyElement::PortUsage(p) => structure::emit_port_usage(w, path, &p.value),
+        StateDefBodyElement::ItemUsage(usage) => {
+            super::requirement::emit_item_usage(w, path, &usage.value)
+        }
+        StateDefBodyElement::OccurrenceUsage(usage) => emit_occurrence_usage(w, path, &usage.value),
+        StateDefBodyElement::ConnectionUsage(usage) => {
+            structure::emit_connection_usage(w, path, &usage.value)
+        }
+        StateDefBodyElement::InterfaceUsage(usage) => {
+            structure::emit_interface_usage(w, path, &usage.value)
+        }
+        StateDefBodyElement::AllocationUsage(usage) => emit_allocation_usage(w, path, &usage.value),
+        StateDefBodyElement::FlowUsage(usage) => emit_flow_usage(w, path, &usage.value),
+        StateDefBodyElement::ViewUsage(usage) => {
+            super::view::emit_view_usage(w, path, &usage.value)
+        }
+        StateDefBodyElement::RenderingUsage(usage) => {
+            super::view::emit_rendering_usage(w, path, &usage.value)
+        }
         StateDefBodyElement::ConstraintUsage(c) => {
             super::view::emit_constraint_usage(w, path, &c.value)
         }

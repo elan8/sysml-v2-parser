@@ -428,6 +428,79 @@ fn then_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<ThenStmt>> {
     ))
 }
 
+/// StructureUsageMember alternatives shared by state definitions and state usages.
+fn state_structure_member(input: Input<'_>) -> IResult<Input<'_>, StateDefBodyElement> {
+    alt((
+        map(
+            |input| {
+                crate::parser::span::reference_transaction(input, crate::parser::item::item_usage)
+            },
+            |usage| StateDefBodyElement::ItemUsage(Box::new(usage)),
+        ),
+        map(
+            |input| {
+                crate::parser::span::reference_transaction(
+                    input,
+                    crate::parser::occurrence_body::occurrence_usage,
+                )
+            },
+            |usage| StateDefBodyElement::OccurrenceUsage(Box::new(usage)),
+        ),
+        map(
+            |input| {
+                crate::parser::span::reference_transaction(
+                    input,
+                    crate::parser::part::connection_usage_member,
+                )
+            },
+            |usage| StateDefBodyElement::ConnectionUsage(Box::new(usage)),
+        ),
+        map(
+            |input| {
+                crate::parser::span::reference_transaction(
+                    input,
+                    crate::parser::part::interface_usage,
+                )
+            },
+            |usage| StateDefBodyElement::InterfaceUsage(Box::new(usage)),
+        ),
+        map(
+            |input| {
+                crate::parser::span::reference_transaction(
+                    input,
+                    crate::parser::allocation::allocation_usage,
+                )
+            },
+            |usage| StateDefBodyElement::AllocationUsage(Box::new(usage)),
+        ),
+        map(
+            |input| {
+                crate::parser::span::reference_transaction(
+                    input,
+                    crate::parser::flow::flow_usage_member,
+                )
+            },
+            |usage| StateDefBodyElement::FlowUsage(Box::new(usage)),
+        ),
+        map(
+            |input| {
+                crate::parser::span::reference_transaction(input, crate::parser::view::view_usage)
+            },
+            |usage| StateDefBodyElement::ViewUsage(Box::new(usage)),
+        ),
+        map(
+            |input| {
+                crate::parser::span::reference_transaction(
+                    input,
+                    crate::parser::view::rendering_usage,
+                )
+            },
+            |usage| StateDefBodyElement::RenderingUsage(Box::new(usage)),
+        ),
+    ))
+    .parse(input)
+}
+
 fn state_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<StateDefBodyElement>> {
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_definition(input) {
         return Ok((
@@ -438,6 +511,11 @@ fn state_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<StateDefB
                 StateDefBodyElement::ExtendedDefinition(Box::new(member)),
             ),
         ));
+    }
+    if !crate::parser::body::starts_bare_comment(input) {
+        if let Ok((next, member)) = state_structure_member(input) {
+            return Ok((next, node_from_to(input, next, member)));
+        }
     }
     if let Ok((next, member)) = crate::parser::metadata_annotation::extended_usage(input) {
         return Ok((

@@ -234,6 +234,20 @@ pub(crate) const STATE_BODY_STARTERS: &[&[u8]] = &[
     b"#",
     b"@",
     b"accept",
+    b"allocation",
+    b"connection",
+    b"event",
+    b"flow",
+    b"interface",
+    b"item",
+    b"message",
+    b"occurrence",
+    b"private",
+    b"protected",
+    b"public",
+    b"rendering",
+    b"succession",
+    b"view",
     // `StateBodyItem -> NonBehaviorBodyItem -> StructureUsageMember -> PartUsage`, and the
     // sibling `BehaviorUsageMember -> ConstraintUsage`, each begin with the complete
     // OccurrenceUsagePrefix. These entries are recovery FIRST-set membership, not a permissive

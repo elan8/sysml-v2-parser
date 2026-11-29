@@ -1536,6 +1536,38 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         StateDefBodyElement::PortUsage(usage) => {
                             self.write_port_usage_member(&mut first, &usage.value)?;
                         }
+                        StateDefBodyElement::ItemUsage(usage) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_item_usage(&usage.value)?;
+                        }
+                        StateDefBodyElement::OccurrenceUsage(usage) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_occurrence(&usage.value)?;
+                        }
+                        StateDefBodyElement::ConnectionUsage(usage) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_connection_usage(&usage.value)?;
+                        }
+                        StateDefBodyElement::InterfaceUsage(usage) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_interface_usage(&usage.value)?;
+                        }
+                        StateDefBodyElement::AllocationUsage(usage) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_allocation_usage(&usage.value)?;
+                        }
+                        StateDefBodyElement::FlowUsage(usage) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_flow_usage(&usage.value)?;
+                        }
+                        StateDefBodyElement::ViewUsage(usage) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_view_usage(&usage.value)?;
+                        }
+                        StateDefBodyElement::RenderingUsage(usage) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_rendering_usage(&usage.value)?;
+                        }
                         StateDefBodyElement::ConstraintUsage(usage) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_constraint_usage(&usage.value)?;
