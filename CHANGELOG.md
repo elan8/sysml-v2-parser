@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.62.0] - 2026-11-29
+## [0.62.0] - 2026-11-30
 
 This release updates the serialized AST from version **295 to 305**. It completes the
 "Accept all valid SysML v2" milestone: the parser now agrees with the independent reference
