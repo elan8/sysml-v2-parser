@@ -1,7 +1,7 @@
 # Parser technical debt overview
 
-**v0.61.0 status (2026-11-19):** AST schema 295; permissive declaration fallbacks are
-removed. Current release/API and corpus evidence live in [MIGRATION_0_61.md](MIGRATION_0_61.md),
+**v0.62.0 status (2026-11-30):** AST schema 305; permissive declaration fallbacks are
+removed. Current release/API and corpus evidence live in [MIGRATION_0_62.md](MIGRATION_0_62.md),
 [SYSML_V2_COMPLIANCE_GAP.md](SYSML_V2_COMPLIANCE_GAP.md) and [CONFORMANCE.md](CONFORMANCE.md).
 The dated audits and completion notes below are historical design context. Check
 [GitHub issues](https://github.com/elan8/sysml-v2-parser/issues) for live work before treating
