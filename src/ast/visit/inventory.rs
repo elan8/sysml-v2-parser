@@ -5974,9 +5974,8 @@ macro_rules! ast_traversal {
             let MergeStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
             visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
-            match declaration {
-                ControlNodeDeclaration::Anonymous => {}
-                ControlNodeDeclaration::Named(name) => visitor.visit_expression(name),
+            if let Some(declaration) = declaration {
+                visitor.visit_usage_declaration(declaration);
             }
             visitor.visit_first_merge_body(body);
             visitor.leave_node(&$($mutability)? node.span);
@@ -5988,9 +5987,8 @@ macro_rules! ast_traversal {
             let DecisionStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
             visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
-            match declaration {
-                ControlNodeDeclaration::Anonymous => {}
-                ControlNodeDeclaration::Named(name) => visitor.visit_expression(name),
+            if let Some(declaration) = declaration {
+                visitor.visit_usage_declaration(declaration);
             }
             visitor.visit_first_merge_body(body);
             visitor.leave_node(&$($mutability)? node.span);
@@ -6002,9 +6000,8 @@ macro_rules! ast_traversal {
             let JoinStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
             visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
-            match declaration {
-                ControlNodeDeclaration::Anonymous => {}
-                ControlNodeDeclaration::Named(name) => visitor.visit_expression(name),
+            if let Some(declaration) = declaration {
+                visitor.visit_usage_declaration(declaration);
             }
             visitor.visit_first_merge_body(body);
             visitor.leave_node(&$($mutability)? node.span);
@@ -6016,9 +6013,8 @@ macro_rules! ast_traversal {
             let ForkStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
             visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
-            match declaration {
-                ControlNodeDeclaration::Anonymous => {}
-                ControlNodeDeclaration::Named(name) => visitor.visit_expression(name),
+            if let Some(declaration) = declaration {
+                visitor.visit_usage_declaration(declaration);
             }
             visitor.visit_first_merge_body(body);
             visitor.leave_node(&$($mutability)? node.span);

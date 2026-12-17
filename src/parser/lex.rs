@@ -1226,8 +1226,9 @@ pub(crate) enum ReferencePathKind {
 ///
 /// A `QualifiedName`'s segments are `NAME`s, and a reserved keyword is never a `NAME`. A quoted
 /// name is not a keyword however it is spelled, so `#'part'` is a legitimate reference and `#part`
-/// is not. Used only where a reference sits directly in front of another production's keyword --
-/// see [`qualified_reference_without_reserved_names`].
+/// is not. Used only where a reference or declared name sits directly in front of another
+/// production's keyword -- see [`qualified_reference_without_reserved_names`] and
+/// [`identification_before_unreserved`].
 pub(crate) fn segment_is_reserved_keyword(input: Input<'_>) -> bool {
     let fragment = input.fragment();
     if fragment.first().is_some_and(|byte| *byte == b'\'') {
@@ -1392,6 +1393,18 @@ pub(crate) fn qualified_declaration_name(
 /// Parse a source-backed semantic path with authored `::` and `.` separators.
 pub(crate) fn reference_path(input: Input<'_>) -> IResult<Input<'_>, QualifiedReferenceId> {
     let (input, (reference, _)) = source_backed_reference(input, true, false, false)?;
+    Ok((input, reference))
+}
+
+/// [`reference_path`], refusing any unquoted reserved keyword as a segment.
+///
+/// For a specialization target directly in front of a member that a control node's body may hold:
+/// a dangling `decide d :>` must not take the next line's `fork` as its target and that member's
+/// `;` as its own. Rejection happens during the validation walk, before any arena mutation.
+pub(crate) fn reference_path_without_reserved_names(
+    input: Input<'_>,
+) -> IResult<Input<'_>, QualifiedReferenceId> {
+    let (input, (reference, _)) = source_backed_reference(input, true, false, true)?;
     Ok((input, reference))
 }
 
@@ -1567,6 +1580,37 @@ pub(crate) fn identification_before<'a>(
         .iter()
         .any(|keyword| starts_with_keyword(peek.fragment(), keyword))
     {
+        return Ok((
+            input,
+            Identification {
+                short_name,
+                name: None,
+            },
+        ));
+    }
+    let (input, decl_name) = opt(preceded(ws_and_notes, name)).parse(input)?;
+    Ok((
+        input,
+        Identification {
+            short_name,
+            name: decl_name,
+        },
+    ))
+}
+
+/// `Identification` whose optional long name stops before any unquoted reserved keyword of the
+/// active language, which includes every SysML specialization and multiplicity keyword
+/// (`defined`, `subsets`, `redefines`, `ordered`, ...). A keyword that follows the declaration
+/// therefore starts the next clause instead of becoming the name, and a missing body on a
+/// short-name-only or anonymous declaration cannot swallow a following member starter (such as
+/// `decide <'d1'>` followed by `fork;`). A quoted reserved name (`'fork'`) is still a name. The
+/// short name is read by [`short_name_prefix`] unchanged.
+pub(crate) fn identification_before_unreserved(
+    input: Input<'_>,
+) -> IResult<Input<'_>, Identification> {
+    let (input, short_name) = short_name_prefix(input)?;
+    let (peek, _) = ws_and_notes(input)?;
+    if segment_is_reserved_keyword(peek) {
         return Ok((
             input,
             Identification {
