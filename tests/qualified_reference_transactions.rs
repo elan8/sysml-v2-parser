@@ -213,3 +213,45 @@ fn speculated_calculation_and_result_members_publish_each_reference_once() {
         );
     }
 }
+
+/// A failed `dependency` member must not publish the references its attempt allocated (`A` from
+/// the named form, `broken` from the keyword-less retry) in any body that dispatches it: only the
+/// valid sibling's `C` and `D` remain. A reserved keyword is refused as an endpoint before any
+/// reference is allocated. The typed result of each case is shown by its recovery snapshot.
+#[test]
+fn malformed_dependency_member_publishes_no_references() {
+    for (source, expected) in [
+        (
+            "package P { use case def U { dependency broken from A to ; dependency d from C to D; } }",
+            2,
+        ),
+        (
+            "package P { use case def U { dependency broken from A to B\n dependency d from C to D; } }",
+            2,
+        ),
+        (
+            "package P { use case def U { dependency from to B; dependency d from C to D; } }",
+            2,
+        ),
+        (
+            "package P { part p { dependency d0 from A to part; dependency d from C to D; } }",
+            2,
+        ),
+        (
+            "package P { part p { dependency broken from A to ; dependency d from C to D; } }",
+            2,
+        ),
+        (
+            "package P { calc def K { dependency broken from A to ; dependency d from C to D; } }",
+            2,
+        ),
+    ] {
+        let result = parse_with_diagnostics(source);
+        assert_eq!(result.errors.len(), 1, "{source}: {:?}", result.errors);
+        assert_eq!(
+            result.document.qualified_references.len(),
+            expected,
+            "{source}"
+        );
+    }
+}

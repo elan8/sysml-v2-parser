@@ -81,6 +81,10 @@ fn port_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<PortBodyElemen
             crate::parser::body::annotating_member,
             PortBodyElement::Annotating,
         ),
+        map(
+            crate::parser::dependency::dependency,
+            PortBodyElement::Dependency,
+        ),
         // PAR-002 widening: this body previously had no attribute/item coverage at all.
         map(attribute_usage, PortBodyElement::AttributeUsage),
         // A port body may redefine an inherited feature without repeating its kind keyword, e.g.
@@ -377,6 +381,10 @@ fn port_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<PortDefBod
         map(
             crate::parser::body::annotating_member,
             PortDefBodyElement::Annotating,
+        ),
+        map(
+            crate::parser::dependency::dependency,
+            PortDefBodyElement::Dependency,
         ),
         map(
             crate::parser::alias::alias_def,

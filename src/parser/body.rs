@@ -47,10 +47,11 @@ pub(crate) fn relationship_body(
     Ok((input, members.into_body()))
 }
 
-/// A full `RelationshipBody` member: the shared annotation subset plus owned related elements
-/// (`dependency z to x, y { feature e; }`; BNF `RelationshipBody`'s `ownedRelatedElement`,
-/// spec42 Gap 37). `relationship_body_element` stays annotation-only because ref bodies reuse it
-/// for their annotation tail.
+/// A full `RelationshipBody` member: the shared annotation subset plus, in KerML documents only,
+/// owned related elements (`dependency z to x, y { feature e; }`; KerML BNF
+/// `RelationshipOwnedElement`, spec42 Gap 37). SysML's `RelationshipBody` owns annotations only.
+/// `relationship_body_element` stays annotation-only because ref bodies reuse it for their
+/// annotation tail.
 fn relationship_body_member(input: Input<'_>) -> IResult<Input<'_>, Node<RelationshipBodyElement>> {
     let start = input;
     // Member boundary: `ws_and_notes` leaves a bare `/* ... */` for this scope's annotating
@@ -67,12 +68,16 @@ fn relationship_body_member(input: Input<'_>) -> IResult<Input<'_>, Node<Relatio
         let elem = RelationshipBodyElement::Annotating(member);
         return Ok((next, node_from_to(input, next, elem)));
     }
-    if let Ok((input, elem)) = map(crate::parser::constraint::kerml_feature, |n| {
-        RelationshipBodyElement::KermlFeature(Box::new(n))
-    })
-    .parse(input)
-    {
-        return Ok((input, node_from_to(start, input, elem)));
+    // SysML `RelationshipBody` owns only `OwnedAnnotation`; KerML's also admits
+    // `OwnedRelatedElement`, of which the feature form is the one modeled here.
+    if input.extra.name_language() == crate::ast::NameLanguage::Kerml {
+        if let Ok((input, elem)) = map(crate::parser::constraint::kerml_feature, |n| {
+            RelationshipBodyElement::KermlFeature(Box::new(n))
+        })
+        .parse(input)
+        {
+            return Ok((input, node_from_to(start, input, elem)));
+        }
     }
     relationship_body_element(input)
 }

@@ -950,6 +950,8 @@ pub enum UseCaseDefBodyElement {
     VariantUsage(Node<crate::ast::VariantUsage>),
 
     Error(Node<ParseErrorNode>),
+    /// A dependency admitted through `CaseBodyItem → ActionBodyItem → NonBehaviorBodyItem`.
+    Dependency(Node<crate::ast::Dependency>),
     /// The complete `AnnotatingElement` production; see [`crate::ast::AnnotatingMember`].
     Annotating(AnnotatingMember),
     MetadataKeywordUsage(Node<MetadataKeywordUsage>),

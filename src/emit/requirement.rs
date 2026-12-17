@@ -832,6 +832,9 @@ fn emit_use_case_body_element(
         UseCaseDefBodyElement::ExtendedUsage(member) => {
             super::structure::emit_extended_usage(w, path, &member.value)
         }
+        UseCaseDefBodyElement::Dependency(dependency) => {
+            emit_dependency(w, path, &dependency.value)
+        }
         UseCaseDefBodyElement::Error(error) => w.push_recovery_span(path, &error.span),
         UseCaseDefBodyElement::Import(i) => emit_import(w, &i.value),
         UseCaseDefBodyElement::Annotating(member) => {

@@ -653,6 +653,17 @@ pub(crate) fn use_case_def_body_element(
     // annotating member, which is the `Comment` production's keyword-less spelling.
     let (input, _) = crate::parser::lex::ws_and_notes(input)?;
     let start = input;
+    // `dependency` is reserved, so a leading one can only start a `Dependency`. Dispatch it here
+    // and let a failure reach the body's structured recovery, which also rolls back the
+    // references the failed attempt allocated: the expression and skip fallbacks below would
+    // otherwise run past a missing `;` into the next member.
+    if crate::parser::lex::starts_with_keyword(start.fragment(), b"dependency") {
+        let (next, dependency) = crate::parser::dependency::dependency(start)?;
+        return Ok((
+            next,
+            node_from_to(start, next, UseCaseDefBodyElement::Dependency(dependency)),
+        ));
+    }
     if !crate::parser::body::starts_bare_comment(start) {
         if let Ok((next, usage)) = crate::parser::part::variant_usage(start) {
             return Ok((

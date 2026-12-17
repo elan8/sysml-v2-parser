@@ -33,6 +33,7 @@ use nom::IResult;
 use nom::Parser;
 
 pub(crate) const OCCURRENCE_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"package",
     b"library",
     b"standard",
@@ -526,10 +527,17 @@ pub(crate) fn occurrence_body_element(
         }
     }
     let (input, elem) = alt((
-        map(
-            crate::parser::body::annotating_member,
-            OccurrenceBodyElement::Annotating,
-        ),
+        // Grouped into a sub-`alt` to stay under nom's 21-branch limit.
+        alt((
+            map(
+                crate::parser::body::annotating_member,
+                OccurrenceBodyElement::Annotating,
+            ),
+            map(
+                crate::parser::dependency::dependency,
+                OccurrenceBodyElement::Dependency,
+            ),
+        )),
         // Both `#` productions, in the order the grammar disambiguates them: the `ExtendedUsage`
         // member spelling requires its own `;`/`{`, so a head without one falls through to the
         // `PrefixMetadataMember` spelling, which leaves the prefixed declaration for the next
