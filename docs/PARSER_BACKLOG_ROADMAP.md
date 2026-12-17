@@ -122,7 +122,7 @@ See [`tests/validation/README.md`](../tests/validation/README.md) for layout and
 | Area | State |
 | ---- | ----- |
 | CI & library gates | Green |
-| BNF coverage map | 640/640 productions classified `implemented` |
+| BNF coverage map | 641/641 productions classified `implemented`; [known gaps at the pin](SYSML_V2_COMPLIANCE_GAP.md#known-gaps-at-the-2026-05-pin) |
 | Spec42 diagnostics **parser AST** (P0–P2 wave) | **Largely done** — see completed table; partial items listed in § 2 |
 | Spec42 **semantic** diagnostics (§1 wave) | **Done** in Spec42 0.29.0 — partial §2 items remain parser-side |
 | Deep body fidelity | **Open** — many `advance_to_closing_brace` call sites remain |

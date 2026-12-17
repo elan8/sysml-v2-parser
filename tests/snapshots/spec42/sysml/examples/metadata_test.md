@@ -1,6 +1,6 @@
 # META
 ~~~sexpr
-(snapshot (type semantic) (description "SysML Example (Simple Tests): MetadataTest. Its `#Security enum secret : ClassificationLevel = 2;` is the Pilot-only metadata-prefixed EnumeratedValue extension (Pilot SysML.xtext 765-771) absent from the 2026-04 pin's EnumeratedValue production (SysML-textual-bnf.kebnf 528-535), so it is retained as exact recovery."))
+(snapshot (type semantic) (description "SysML Example (Simple Tests): MetadataTest. Its `#Security enum secret : ClassificationLevel = 2;` is the Pilot-only metadata-prefixed EnumeratedValue extension (Pilot SysML.xtext 765-771) absent from the 2026-05 pin's EnumeratedValue production (SysML-textual-bnf.kebnf 532-539), so it is retained as exact recovery."))
 ~~~
 # SOURCE
 ~~~sysml

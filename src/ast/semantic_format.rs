@@ -1057,6 +1057,23 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             } else {
                                 self.writer.write_str("none")?;
                             }
+                            self.writer.write_str(") (multiplicity ")?;
+                            self.write_multiplicity_clause(frame.value.multiplicity.as_ref())?;
+                            self.writer.write_str(") ")?;
+                            self.write_optional_subsetting(
+                                "subsets",
+                                frame.value.subsets.as_ref(),
+                            )?;
+                            self.writer.write_char(' ')?;
+                            self.write_optional_subsetting(
+                                "redefines",
+                                frame.value.redefines.as_ref(),
+                            )?;
+                            self.writer.write_str(" (value ")?;
+                            match &frame.value.value {
+                                Some(value) => self.write_feature_value(&value.value)?,
+                                None => self.writer.write_str("none")?,
+                            }
                             self.writer.write_str(") ")?;
                             self.write_requirement_body(&frame.value.body)?;
                             self.writer.write_char(')')?;
