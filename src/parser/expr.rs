@@ -2,7 +2,7 @@
 
 use crate::ast::{
     Argument, BinaryOperator, CollectionOperator, CollectionOperatorBody,
-    CollectionOperatorParameter, Expression, InOut, Node, ReferenceSeparator,
+    CollectionOperatorParameter, Expression, InOut, Node, QualifiedReferenceId, ReferenceSeparator,
     SequenceExpressionElement, SequenceExpressionList, Span, TypeCheckKind, UnaryOperator,
 };
 use crate::parser::lex::{
@@ -183,19 +183,6 @@ fn feature_ref_primary(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>>
     Ok((input, node_from_to(start, input, Expression::FeatureRef(n))))
 }
 
-/// Metadata reference: @ qualified_name (e.g. @Safety, @Security for filter expressions).
-fn metadata_ref_primary(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> {
-    let start = input;
-    let (input, _) = ws_and_notes(input)?;
-    let (input, _) = tag(&b"@"[..]).parse(input)?;
-    let (input, _) = ws_and_notes(input)?;
-    let (input, n) = qualified_reference(input)?;
-    Ok((
-        input,
-        node_from_to(start, input, Expression::Classification { metaclass: n }),
-    ))
-}
-
 /// KerML `LiteralInfinity`: `'*'` written where a primary expression is expected, e.g. a
 /// multiplicity bound (`[1..*]`) or a feature value (`feature x = *;`). `**` is the exponent
 /// operator, never two infinities, so a following `*` rejects the literal.
@@ -289,9 +276,13 @@ fn literal_keyword_token<'a>(
     tag(keyword).parse(input)
 }
 
-/// KerML type test suffix: `istype Type`, `hastype Type`, or `as Type`.
+/// KerML type test suffix: `istype Type`, `hastype Type`, `@ Type`, or `as Type`.
 fn type_check_kind_token(input: Input<'_>) -> IResult<Input<'_>, TypeCheckKind> {
     let (input, _) = ws_and_notes(input)?;
+    if input.fragment().starts_with(b"@") && !input.fragment().starts_with(b"@@") {
+        let (input, _) = tag(&b"@"[..]).parse(input)?;
+        return Ok((input, TypeCheckKind::At));
+    }
     alt((
         map(|i| keyword_token(i, b"istype"), |_| TypeCheckKind::Istype),
         map(|i| keyword_token(i, b"hastype"), |_| TypeCheckKind::Hastype),
@@ -304,7 +295,11 @@ fn type_check_primary(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> 
     let start = input;
     let (input, kind) = type_check_kind_token(input)?;
     let (input, _) = ws_and_notes(input)?;
-    let (input, type_name) = qualified_reference(input)?;
+    let (input, type_name) = if matches!(kind, TypeCheckKind::At) {
+        crate::parser::lex::qualified_reference_without_reserved_names(input)?
+    } else {
+        qualified_reference(input)?
+    };
     Ok((
         input,
         node_from_to(
@@ -329,7 +324,6 @@ fn primary_atom(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> {
         extent_expression,
         literal_only,
         null_expression,
-        metadata_ref_primary,
         type_check_primary,
         feature_ref_primary,
     ))
@@ -658,9 +652,14 @@ fn unary_op_token(input: Input<'_>) -> IResult<Input<'_>, UnaryOperator> {
 const PREC_IMPLIES: u8 = 0;
 const PREC_LOGICAL: u8 = 1;
 const PREC_EQUALITY: u8 = 2;
-const PREC_COMPARISON: u8 = 3;
-const PREC_ADDITIVE: u8 = 4;
-const PREC_MULTIPLICATIVE: u8 = 5;
+/// The `@`/`@@` classification tests (KerML BNF 979-1001; note 2 at line 1063 groups operator
+/// expressions by Table 6, which puts classification below the relational operators and above
+/// equality). Never pushed as a binary operator: [`apply_classification_test`] reduces the climb
+/// to this level and consumes a type reference, not a right operand.
+const PREC_CLASSIFICATION: u8 = 3;
+const PREC_COMPARISON: u8 = 4;
+const PREC_ADDITIVE: u8 = 5;
+const PREC_MULTIPLICATIVE: u8 = 6;
 
 /// Try each precedence tier's operator token, tightest-binding first -- the same order in which the
 /// original recursive ladder effectively tried them (each level only got a chance once every
@@ -694,6 +693,13 @@ struct PendingOp {
 struct Climb {
     operands: Vec<Node<Expression>>,
     ops: Vec<PendingOp>,
+    /// True while a bitwise `|` or `&` sits in the current chain (pending or already reduced into
+    /// the left operand) and no equality or logical operator has sealed it. A classification test
+    /// over such a chain would take the bitwise operator into its operand, so
+    /// [`apply_classification_test`] refuses it.
+    bitwise_open: bool,
+    /// Set while the current operand contains a feature reference with a reserved unquoted segment.
+    reserved_open: bool,
 }
 
 impl Climb {
@@ -706,7 +712,24 @@ impl Climb {
             }
             self.reduce_one();
         }
+        if prec <= PREC_CLASSIFICATION {
+            // Equality and the logical operators seal their left operand, so a test that follows
+            // them cannot take an earlier bitwise operator or reserved reference into its operand.
+            self.bitwise_open = false;
+            self.reserved_open = false;
+        }
+        if matches!(op, BinaryOperator::BitOr | BinaryOperator::BitAnd) {
+            self.bitwise_open = true;
+        }
         self.ops.push(PendingOp { op, prec });
+    }
+
+    /// Reduce every pending operator that binds tighter than `prec`, leaving the complete operand
+    /// at that precedence level on top of the operand stack.
+    fn reduce_tighter_than(&mut self, prec: u8) {
+        while self.ops.last().is_some_and(|top| top.prec > prec) {
+            self.reduce_one();
+        }
     }
 
     /// Pop one operator and its two operands, combine them into a `BinaryOp`, and push the result
@@ -752,6 +775,156 @@ impl Climb {
             .pop()
             .unwrap_or_else(|| Node::new(Span::dummy(), Expression::Null))
     }
+}
+
+/// Infix test operator of a `ClassificationExpression` (`@`) or `MetaclassificationExpression`
+/// (`@@`).
+#[derive(Clone, Copy)]
+enum ClassificationTest {
+    /// `ClassificationTestOperator` `@`: the operand is any `OwnedExpression` binding tighter than
+    /// the classification level.
+    Classify,
+    /// `MetaclassificationTestOperator` `@@`: the operand is a `MetadataArgumentMember`, a bare
+    /// `QualifiedName` (BNF 1021-1031, 1207-1208).
+    Metaclassify,
+}
+
+fn classification_test_token(input: Input<'_>) -> IResult<Input<'_>, ClassificationTest> {
+    let (input, _) = ws_and_notes(input)?;
+    alt((
+        value(ClassificationTest::Metaclassify, tag(&b"@@"[..])),
+        value(ClassificationTest::Classify, tag(&b"@"[..])),
+    ))
+    .parse(input)
+}
+
+/// Whether some unquoted segment of `reference` is a reserved word of the active language.
+///
+/// A `QualifiedName`'s segments are `NAME`s (BNF 285-286), and a reserved keyword is never a
+/// `NAME`. Expression feature references keep the permissive lexer (see
+/// `docs/PARSER_TECHNICAL_DEBT.md`), so the `@@` operand is validated here by applying
+/// [`crate::parser::lex::segment_is_reserved_keyword`] to the segment spans the arena already
+/// recorded. `origin` must start at or before the reference; a segment outside it counts as
+/// reserved so that an inconsistent span can never validate an operand.
+fn reference_has_reserved_segment(origin: Input<'_>, reference: QualifiedReferenceId) -> bool {
+    let base = origin.location_offset();
+    let available = origin.fragment().len();
+    // Segments are recorded in source order, so each one is reached by advancing from the previous
+    // segment's start. Rescanning from `origin` for every segment would count newlines over the
+    // whole prefix each time, which is quadratic for long paths.
+    let position = std::cell::Cell::new(origin);
+    origin
+        .extra
+        .reference_any_segment(reference, |segment| {
+            segment
+                .offset
+                .checked_sub(base)
+                .filter(|relative| *relative < available)
+                .is_none_or(|relative| {
+                    let current = position.get();
+                    let consumed = current.location_offset() - base;
+                    let start = if relative >= consumed {
+                        crate::parser::span::advance(current, relative - consumed)
+                    } else {
+                        crate::parser::span::advance(origin, relative)
+                    };
+                    position.set(start);
+                    crate::parser::lex::segment_is_reserved_keyword(start)
+                })
+        })
+        .unwrap_or(true)
+}
+
+/// Apply an infix `@` or `@@` test to the complete left operand at the classification level.
+///
+/// Tighter operators (unary, multiplicative, additive, relational, range) are reduced first, so
+/// `a + b @ T` classifies `a + b` and `a == x @@ M` classifies only `x`. A test never chains onto
+/// another test of the same level (`x @ A @ B`, `x istype A @ B`, `x meta M @ T`). `@@` also
+/// requires the whole operand to be a bare `QualifiedName` with no reserved unquoted segment, so
+/// `-x @@ M`, `a + x @@ M`, `(x) @@ M`, `x.y @@ M` and SysML `Pkg::part @@ M` are refused. The
+/// right-hand side is a `TypeReference` (`ReferenceTyping: [QualifiedName]`), never an expression,
+/// and its unquoted segments must not be reserved words either.
+///
+/// Returns the input after the type reference, or `None` with `input` unconsumed (the climb may
+/// have reduced its tighter operators, which [`Climb::finish`] would do anyway) so the caller
+/// reports and recovers the unparsed operator.
+/// Checks whether an expression's feature-reference / member-access chain contains an unquoted
+/// reserved segment in the active language (`Pkg::part @ A`, `Pkg::part.y @ A`, `x.part @ A`).
+fn expression_has_reserved_reference(input: Input<'_>, expr: &Expression) -> bool {
+    if let Expression::FeatureRef(reference) | Expression::FeatureChainRef(reference) = expr {
+        reference_has_reserved_segment(input, *reference)
+    } else if let Expression::MetadataAccess(base) = expr {
+        expression_has_reserved_reference(input, &base.value)
+    } else if let Expression::MemberAccess { base, member, .. } = expr {
+        reference_has_reserved_segment(input, *member)
+            || expression_has_reserved_reference(input, &base.value)
+    } else {
+        false
+    }
+}
+
+fn apply_classification_test<'a>(
+    climb: &mut Climb,
+    input: Input<'a>,
+    tail_legacy: bool,
+) -> Option<Input<'a>> {
+    enum ClassifiedOperand {
+        Expression,
+        Metadata(QualifiedReferenceId),
+    }
+
+    let (after_operator, test) = classification_test_token(input).ok()?;
+    // Bitwise `|` and `&` are parsed at the additive level, tighter than the test. A test whose
+    // operand would contain one of them (`a | b @ T`, `a | b + c @ T`, `a | b < c @ T`) is refused
+    // instead of grouping as `(a | b) @ T` or `((a | b) + c) @ T`, which the grammar does not
+    // allow; the caller then recovers at the test. `tail_legacy` refuses a second test that follows
+    // an unparenthesized `istype`/`hastype`/`as`/`meta` (`not x istype A @ B`, `a + x istype A @ B`).
+    if climb.bitwise_open || climb.reserved_open || tail_legacy {
+        return None;
+    }
+    climb.reduce_tighter_than(PREC_CLASSIFICATION);
+    let operand_value = &climb.operands.last()?.value;
+    if matches!(
+        operand_value,
+        Expression::TypeCheck { .. }
+            | Expression::MetaCast { .. }
+            | Expression::MetaClassification { .. }
+    ) {
+        return None;
+    }
+    let classified = match test {
+        ClassificationTest::Classify => ClassifiedOperand::Expression,
+        ClassificationTest::Metaclassify => {
+            let Expression::FeatureRef(reference) = operand_value else {
+                return None;
+            };
+            ClassifiedOperand::Metadata(*reference)
+        }
+    };
+    let (after_type, type_name) =
+        crate::parser::lex::qualified_reference_without_reserved_names(after_operator).ok()?;
+    let operand = climb.operands.pop()?;
+    let span = Span {
+        offset: operand.span.offset,
+        line: operand.span.line,
+        column: operand.span.column,
+        len: after_type
+            .location_offset()
+            .saturating_sub(operand.span.offset),
+    };
+    let expr = match classified {
+        ClassifiedOperand::Expression => Expression::TypeCheck {
+            kind: TypeCheckKind::At,
+            operand: Some(Box::new(operand)),
+            type_name,
+        },
+        ClassifiedOperand::Metadata(reference) => Expression::MetaClassification {
+            operand: reference,
+            metaclass: type_name,
+        },
+    };
+    climb.operands.push(Node::new(span, expr));
+    Some(after_type)
 }
 
 /// Per-item parse state, suspended on `expression`'s explicit stack whenever a `(` is entered and
@@ -1118,7 +1291,22 @@ fn expression_inner(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> {
         };
 
         // === Step 2: apply postfix operators, which may themselves open a new `(`-delimited list ===
+        // An operand-less `@Type` is a complete `ClassificationExpression`, not a
+        // `PrimaryExpression` (BNF 932-940, 979-989): no postfix operator applies to it, so
+        // `@Pkg::part`, `@A.b` and `@A()` leave their suffix unconsumed for the caller to recover
+        // instead of becoming member access or an invocation on the test. `(@A).b` stays valid.
+        let prefix_classification = matches!(
+            atom.value,
+            Expression::TypeCheck {
+                kind: TypeCheckKind::At,
+                operand: None,
+                ..
+            }
+        );
         loop {
+            if prefix_classification {
+                break;
+            }
             let (next, _) = ws_and_notes(input)?;
             if next.fragment().starts_with(b"(") {
                 let (after_paren, _) = tag(&b"("[..]).parse(next)?;
@@ -1383,15 +1571,23 @@ fn expression_inner(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> {
                 continue;
             }
             if let Ok((after_kind, kind)) = type_check_kind_token(next) {
-                if let Ok((after_type, type_name)) = qualified_reference(after_kind) {
-                    let expr = Expression::TypeCheck {
-                        kind,
-                        operand: Some(Box::new(atom)),
-                        type_name,
-                    };
-                    atom = node_from_to(primary_start, after_type, expr);
-                    input = after_type;
-                    continue;
+                // `@` binds at the classification level and is applied in Step 4, after tighter
+                // operators reduce. `istype`/`hastype`/`as` remain postfix here (a known gap).
+                let postfix = match kind {
+                    TypeCheckKind::At => false,
+                    TypeCheckKind::Istype | TypeCheckKind::Hastype | TypeCheckKind::As => true,
+                };
+                if postfix {
+                    if let Ok((after_type, type_name)) = qualified_reference(after_kind) {
+                        let expr = Expression::TypeCheck {
+                            kind,
+                            operand: Some(Box::new(atom)),
+                            type_name,
+                        };
+                        atom = node_from_to(primary_start, after_type, expr);
+                        input = after_type;
+                        continue;
+                    }
                 }
             }
             if starts_with_keyword(next.fragment(), b"meta") {
@@ -1416,6 +1612,30 @@ fn expression_inner(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> {
             // (see CHANGELOG) precisely so spans now end exactly at each expression's own text.
             break;
         }
+        // The atom is a legacy `istype`/`hastype`/`as`/`meta` test, whether it took a postfix
+        // (`x istype A`) or is operand-less (`istype A`, which a prefix such as `not` may wrap). A
+        // parenthesized test is a `Sequence` and is not affected.
+        let tail_legacy = matches!(
+            atom.value,
+            Expression::TypeCheck {
+                kind: TypeCheckKind::Istype | TypeCheckKind::Hastype | TypeCheckKind::As,
+                ..
+            } | Expression::MetaCast { .. }
+        );
+        // A feature reference (or member-access / metadata-access chain) with a reserved unquoted
+        // segment is not a `QualifiedName` operand (`Pkg::part @ A`, `Pkg::part.y @ A`). The check
+        // runs before unary prefixes wrap the atom, so `not Pkg::part` is covered too.
+        let reserved_atom = expression_has_reserved_reference(primary_start, &atom.value);
+
+        // An operand-less `@Type` is a complete `ClassificationExpression` (BNF 979-989), not a
+        // primary: it cannot be the operand of a prefix or of a tighter binary operator (`n1 + @A`,
+        // `not @T`, `n1 < @A`). Equality, logical and bitwise operators may take it (`filter @A | @B`).
+        let misplaced_prefix_test = prefix_classification
+            && (!state.pending_unary.is_empty()
+                || state.climb.ops.last().is_some_and(|pending| {
+                    pending.prec > PREC_CLASSIFICATION
+                        && !matches!(pending.op, BinaryOperator::BitOr | BinaryOperator::BitAnd)
+                }));
 
         // === Step 3: apply any pending unary prefixes now that postfix is fully resolved ===
         for op in state.pending_unary.drain(..).rev() {
@@ -1430,11 +1650,50 @@ fn expression_inner(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> {
         }
 
         // === Step 4: feed the atom into the climb, then look for a following binary operator ===
+        if misplaced_prefix_test {
+            return Err(nom::Err::Error(nom::error::Error::new(
+                primary_start,
+                nom::error::ErrorKind::Verify,
+            )));
+        }
         state.climb.operands.push(atom);
+        state.climb.reserved_open |= reserved_atom;
+        // A classification test is a complete operand at its level: no second test chains onto it
+        // and only equality or looser operators may follow (`x @ A == b`, `@A or @B`), so
+        // `x @ A + 1` and `x @ A.b` leave their suffix unconsumed. Bitwise `|` and `&` are parsed
+        // at the additive level, so they are allowed explicitly after a test (`filter @A | @B;`).
+        // Their precedence relative to the logical operators and to `@` is a known gap.
+        let mut classified = prefix_classification;
+        if !classified {
+            if let Some(next) = apply_classification_test(&mut state.climb, input, tail_legacy) {
+                input = next;
+                classified = true;
+            }
+        }
         if let Ok((next, (op, prec))) = any_binary_op_token(input) {
-            state.climb.push_op(op, prec);
-            input = next;
-            continue 'outer;
+            let bitwise = matches!(op, BinaryOperator::BitOr | BinaryOperator::BitAnd);
+            if !classified || prec <= PREC_EQUALITY || bitwise {
+                state.climb.push_op(op, prec);
+                input = next;
+                continue 'outer;
+            }
+            // A classification test cannot be followed by a tighter binary operator (`x @ A + 1`,
+            // `x @ A < 3`). Fail the item instead of returning the prefix so callers that do not
+            // require a terminator (such as the KerML type-body fallback) cannot accept it.
+            return Err(nom::Err::Error(nom::error::Error::new(
+                input,
+                nom::error::ErrorKind::Verify,
+            )));
+        }
+
+        // A test that was refused, or a chained test, cannot end this item: the caller would read
+        // the `@`/`@@` as the start of a following member or annotation. Fail the whole item so
+        // that member-level recovery consumes it.
+        if classification_test_token(input).is_ok() {
+            return Err(nom::Err::Error(nom::error::Error::new(
+                input,
+                nom::error::ErrorKind::Verify,
+            )));
         }
 
         // No operator continues this item -- it's complete.

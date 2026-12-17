@@ -1,6 +1,6 @@
 # SysML v2 parser status and remaining limits
 
-Current for the **unreleased** `2026-05` pin baseline, AST schema **306** (v0.62.0 shipped the
+Current for the **unreleased** `2026-05` pin baseline, AST schema **307** (v0.62.0 shipped the
 `2026-04` pin with AST schema 305). Use [CONFORMANCE.md](CONFORMANCE.md) for the
 precise claim layers and [the migration guide](MIGRATION_0_62.md) for consumer changes.
 
@@ -26,9 +26,6 @@ or accepts a legal one and loses or misrepresents part of it.
 
 Changed at this pin (the 2026-05 grammar introduced or redefined the production):
 
-- **Metaclassification test `@@`** (KerML `MetaclassificationExpression`,
-  `MetaclassificationTestOperator`): `x @@ M` reports a diagnostic. Tracked in
-  [#255](https://github.com/elan8/sysml-v2-parser/issues/255).
 - **Qualified or feature-chain target after `->`** (KerML `FunctionOperationExpression`,
   `InstantiatedTypeMember`): `xs->Pkg::f()` and `xs->a.b()` parse **without a diagnostic** as
   member access and format as `xs.Pkg::f::f()` and `xs.a.b()`, which is a different program. Do
@@ -52,9 +49,6 @@ Changed at this pin (the 2026-05 grammar introduced or redefined the production)
 
 These limits predate the 2026-05 pin and are unchanged by it:
 
-- **Infix classification test `@`** (KerML `ClassificationExpression`,
-  `ClassificationTestOperator`): `x @ M` reports a diagnostic. Tracked in
-  [#256](https://github.com/elan8/sysml-v2-parser/issues/256).
 - **Reserved keywords as qualified-name segments on permissive reference paths** (KerML and SysML
   `QualifiedName`): imports and typing targets accept unquoted reserved segments without a
   diagnostic (`private import Q::part;`, `part p : Q::part;`). At this pin this also covers
@@ -79,6 +73,45 @@ These limits predate the 2026-05 pin and are unchanged by it:
   format documents whose framed concerns use these clauses.**
 - **Framed concern with an extension keyword** (SysML `FramedConcernUsage`, second alternative):
   `frame #M c;` reports a recovered requirement-body element.
+- **`istype`, `hastype`, `as` and `meta` grouping and chaining** (KerML `ClassificationExpression`,
+  `MetaclassificationExpression`, operator precedence note 2): these four operators are still
+  parsed as primary postfixes. They bind tighter than unary and binary operators, so
+  `a + b istype T` parses **without a diagnostic** as `a + (b istype T)` and `not x as T` as
+  `not (x as T)`, and they chain (`x istype A istype B`, `x as A.b` read as `(x as A).b`,
+  `x istype A[0]`). Their type references also accept unquoted reserved words
+  (`x hastype part`). A classification test `@` or `@@` directly after an unparenthesized one of
+  these (`x istype A @ B`, `not x istype A @ B`, `a + x istype A @ B`) is refused with a diagnostic,
+  while `(x istype A) @ B` parses typed.
+- **Bitwise `|` and `&` precedence** (KerML `BinaryOperator`, operator precedence note 2, Table 6):
+  both are parsed at the additive level, the same tier as `+` and `-`. They therefore bind tighter
+  than range, the relational, classification and equality operators, and `and`/`xor`/`or` (Table 6
+  ranks `&` with `and` and `|` with `or`, below equality). `a | b and c` and `a | b == c` group as
+  `(a | b) and c` and `(a | b) == c`, `a | b + c` as `(a | b) + c`, and `a & b < c` as `(a & b) < c`,
+  where Table 6 gives `a | (b and c)`, `a | (b == c)`, `a | (b + c)` and `a & (b < c)`. Any tighter
+  operator after `|`/`&` (`+`, `<`, `..`) can also regroup a test: `x @ A | n1 + 1` groups as
+  `((x @ A) | n1) + 1`, `x @ A | n1 < 3` as `((x @ A) | n1) < 3`, and `n1 < m | @A` as
+  `n1 < (m | @A)`, while `x @ A | n1` is accepted as `(x @ A) | n1` because a test may be followed
+  by `|`. A classification test whose operand would contain a `|` or `&` that no equality, logical,
+  `implies` or `??` operator has sealed is refused with a diagnostic (`recovered_part_def_body_element`
+  in a part def body), although the grammar accepts these forms: `a | b @ T`, `a | b + c @ T`,
+  `a | b < c @ T`, `a & b <= c @ T`, `a & b @ T`, `a & b @@ Tag`, `a & b .. c @ T` and
+  `x @ A | y @ B` (KerML groups these as `a | (b @ T)`, `a | ((b + c) @ T)`, `a | ((b < c) @ T)`,
+  `a & ((b <= c) @ T)`, `a & (b @ T)`, `a & (b @@ Tag)`, `a & ((b .. c) @ T)` and
+  `(x @ A) | (y @ B)`). The parenthesized forms `(a | b) @ T`, `(a | b) < c @ T` and `a | (b @ T)`
+  parse typed. A test directly after a bitwise operator that a looser operator has sealed
+  (`a | b == c @ T`) groups as `(a | b) == (c @ T)`, the equality gap above
+  (KerML: `a | (b == (c @ T))`).
+- **`and` and `or` FORMAT** (pre-existing, not changed by the 2026-05 pin): the formatter writes `and` and
+  `or` as `&&` and `||` (`BinaryOperator::as_str`), which the pinned grammar does not contain
+  (`ConditionalBinaryOperator` is `'??' | 'or' | 'and' | 'implies'`). The parser accepts both spellings
+  as aliases, so AST round trips pass while the formatted text is not grammar-valid. **Do not format
+  documents that use `and` or `or`.**
+- **`meta` operand** (KerML `MetaclassificationExpression`, `MetadataArgumentMember`):
+  `x.y meta M` and `(a + b) meta M` are accepted without a diagnostic. The pinned operand is a
+  bare `QualifiedName`, as it already is for `@@`.
+- **Spaced global qualifier** (KerML `QualifiedName`, `'$' '::'`): `$ ::Pkg::T`, with trivia
+  between `$` and `::`, is rejected in every reference position, including `x @ $ ::Pkg::T` and
+  `x @@ $ ::Pkg::M`. The compact `$::Pkg::T` is accepted.
 
 Compatibility effect of the pin: SysML `new` is now a reserved keyword. An unquoted `new`
 declaration or short name reports `reserved_declaration_name`. A `#` metadata head with an

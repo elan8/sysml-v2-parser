@@ -96,6 +96,19 @@ impl ParseContextRef<'_> {
     pub(crate) fn reference_span(self, id: QualifiedReferenceId) -> Option<Span> {
         self.owner.qualified_references.borrow().reference_span(id)
     }
+
+    /// Whether some segment of a reference allocated by this parse satisfies `predicate`, which
+    /// receives each segment's authored source span in order; `None` for an unknown identity.
+    pub(crate) fn reference_any_segment(
+        self,
+        id: QualifiedReferenceId,
+        predicate: impl FnMut(Span) -> bool,
+    ) -> Option<bool> {
+        self.owner
+            .qualified_references
+            .borrow()
+            .any_segment_span(id, predicate)
+    }
 }
 
 /// Parser input: source bytes with location tracking and a document-local arena context.

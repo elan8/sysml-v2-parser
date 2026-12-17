@@ -67,14 +67,15 @@ pub(crate) fn emit_expression(w: &mut EmitWriter<'_>, expr: &Expression) -> Resu
             emit_sequence_expression_list(w, &operands.value)?;
             w.push_char(')');
         }
-        Expression::Classification { metaclass } => {
-            w.push_char('@');
-            w.push_qualified_reference("classification", *metaclass)?;
-        }
         Expression::MetaCast { base, metaclass } => {
             emit_expression(w, &base.value)?;
             w.push_str(" meta ");
             w.push_qualified_reference("meta cast", *metaclass)?;
+        }
+        Expression::MetaClassification { operand, metaclass } => {
+            w.push_qualified_reference("meta classification operand", *operand)?;
+            w.push_str(" @@ ");
+            w.push_qualified_reference("meta classification", *metaclass)?;
         }
         Expression::TypeCheck {
             kind,
@@ -84,9 +85,14 @@ pub(crate) fn emit_expression(w: &mut EmitWriter<'_>, expr: &Expression) -> Resu
             if let Some(op) = operand {
                 emit_expression(w, &op.value)?;
                 w.push_char(' ');
+                w.push_str(type_check_str(kind));
+                w.push_char(' ');
+            } else {
+                w.push_str(type_check_str(kind));
+                if !matches!(kind, TypeCheckKind::At) {
+                    w.push_char(' ');
+                }
             }
-            w.push_str(type_check_str(kind));
-            w.push_char(' ');
             w.push_qualified_reference("type check", *type_name)?;
         }
         Expression::Select { base, selector } => {
@@ -340,6 +346,7 @@ fn type_check_str(kind: &TypeCheckKind) -> &'static str {
     match kind {
         TypeCheckKind::Istype => "istype",
         TypeCheckKind::Hastype => "hastype",
+        TypeCheckKind::At => "@",
         TypeCheckKind::As => "as",
     }
 }

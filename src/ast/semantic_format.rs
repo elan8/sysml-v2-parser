@@ -396,14 +396,16 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.write_sequence_expression_list(operands)?;
                 self.writer.write_char(')')
             }
-            Expression::Classification { metaclass } => {
-                self.writer.write_str("(classification (metaclass ")?;
-                self.write_reference(*metaclass)?;
-                self.writer.write_str("))")
-            }
             Expression::MetaCast { base, metaclass } => {
                 self.writer.write_str("(meta-cast (base ")?;
                 self.write_expression(base)?;
+                self.writer.write_str(") (metaclass ")?;
+                self.write_reference(*metaclass)?;
+                self.writer.write_str("))")
+            }
+            Expression::MetaClassification { operand, metaclass } => {
+                self.writer.write_str("(meta-classification (operand ")?;
+                self.write_reference(*operand)?;
                 self.writer.write_str(") (metaclass ")?;
                 self.write_reference(*metaclass)?;
                 self.writer.write_str("))")
@@ -8318,6 +8320,7 @@ fn type_check_name(kind: &TypeCheckKind) -> &'static str {
     match kind {
         TypeCheckKind::Istype => "istype",
         TypeCheckKind::Hastype => "hastype",
+        TypeCheckKind::At => "@",
         TypeCheckKind::As => "as",
     }
 }

@@ -8,7 +8,7 @@
 //! traversal knows about it -- there is no separate list here to keep in step.
 
 use super::visit::{
-    walk_comment_annotation, walk_feature_specialization, walk_first_merge_body,
+    walk_comment_annotation, walk_expression, walk_feature_specialization, walk_first_merge_body,
     walk_flow_payload_clause, walk_import_target, walk_in_out_decl, walk_interface_end,
     walk_interface_part, walk_kerml_binding_end_pair, walk_kerml_binding_member,
     walk_metadata_annotation, walk_metadata_body_usage, walk_metadata_keyword_usage,
@@ -58,6 +58,65 @@ struct ProvenanceValidator<'a> {
     /// Spans of the nodes currently being walked, outermost first. A body's delimiters have to
     /// sit inside the declaration that owns them, and only the traversal knows which that is.
     owners: Vec<Span>,
+}
+
+/// Skips ASCII whitespace, line comments (`//...\n`), and block comments/notes (`/*...*/`,
+/// `//*...*/`). Returns `None` if an unclosed block comment is encountered.
+fn strip_leading_trivia(mut bytes: &[u8]) -> Option<&[u8]> {
+    loop {
+        while let Some((&b, rest)) = bytes.split_first() {
+            if b.is_ascii_whitespace() {
+                bytes = rest;
+            } else {
+                break;
+            }
+        }
+        if let Some(rest) = bytes.strip_prefix(b"//*") {
+            let end = rest.windows(2).position(|w| w == b"*/")?;
+            bytes = &rest[end + 2..];
+            continue;
+        }
+        if let Some(rest) = bytes.strip_prefix(b"/*") {
+            let end = rest.windows(2).position(|w| w == b"*/")?;
+            bytes = &rest[end + 2..];
+            continue;
+        }
+        if let Some(rest) = bytes.strip_prefix(b"//") {
+            if let Some(nl) = rest.iter().position(|&b| b == b'\n') {
+                bytes = &rest[nl + 1..];
+            } else {
+                bytes = b"";
+            }
+            continue;
+        }
+        return Some(bytes);
+    }
+}
+
+/// Checks that `between` consists of optional trivia, the exact `operator` (`"@"` or `"@@"`),
+/// and optional trivia. When `require_leading_operator` is true (operand-less `@M`), no leading
+/// trivia is allowed before the operator.
+fn slice_is_operator_between(
+    between: &str,
+    operator: &str,
+    require_leading_operator: bool,
+) -> bool {
+    let bytes = between.as_bytes();
+    let after_leading = if require_leading_operator {
+        bytes
+    } else {
+        let Some(rest) = strip_leading_trivia(bytes) else {
+            return false;
+        };
+        rest
+    };
+    let Some(after_op) = after_leading.strip_prefix(operator.as_bytes()) else {
+        return false;
+    };
+    if operator == "@" && after_op.starts_with(b"@") {
+        return false;
+    }
+    strip_leading_trivia(after_op).is_some_and(|rest| rest.is_empty())
 }
 
 impl ProvenanceValidator<'_> {
@@ -114,6 +173,104 @@ impl ProvenanceValidator<'_> {
         }
     }
 
+    /// A classification operand or test target (`x @@ M`, `x @ T`, `@T`) is a `QualifiedName`
+    /// (BNF 979-1001). The reference must resolve, lie inside the expression that owns it, use only
+    /// `::` separators, and leave no unquoted segment that is reserved in the document's language.
+    /// The parser enforces the same rules, so a serialized document that breaks them is rejected.
+    fn classification_target(
+        &self,
+        reference: &QualifiedReferenceId,
+        owner: &Span,
+        role: &str,
+    ) -> Result<(), String> {
+        let Some(view) = self
+            .document
+            .qualified_references
+            .get(&self.document.source, *reference)
+        else {
+            return Err(format!(
+                "{role} does not resolve in the serialized reference arena"
+            ));
+        };
+        sigil_within(&view.metadata.span, owner, role)?;
+        if view.segments.iter().any(|segment| {
+            segment.separator_before == Some(qualified_reference::ReferenceSeparator::Dot)
+        }) {
+            return Err(format!(
+                "{role} is a dotted feature chain, not a QualifiedName"
+            ));
+        }
+        for index in 0..view.segments.len() {
+            let Some(authored) = view.segment_authored_text(index) else {
+                return Err(format!(
+                    "{role} segment {index} is not a valid source slice"
+                ));
+            };
+            if !authored.starts_with('\'') && self.document.name_language.is_reserved(authored) {
+                return Err(format!(
+                    "{role} has an unquoted reserved segment {authored:?}"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// The span of a recorded reference, for ordering checks.
+    fn reference_span(&self, reference: &QualifiedReferenceId) -> Option<Span> {
+        self.document
+            .qualified_references
+            .get(&self.document.source, *reference)
+            .map(|view| view.metadata.span)
+    }
+
+    /// In `operand @ target`, `@target`, and `operand @@ target`, the operand (if present) starts
+    /// the test, the target ends the test, and the source between them contains only the exact
+    /// operator token surrounded by legal trivia.
+    fn test_order(
+        &self,
+        operand: Option<&Span>,
+        target: &QualifiedReferenceId,
+        owner: &Span,
+        operator: &str,
+        role: &str,
+    ) -> Result<(), String> {
+        let Some(target_span) = self.reference_span(target) else {
+            return Err(format!(
+                "{role} target does not resolve in the serialized reference arena"
+            ));
+        };
+        let owner_end = owner.offset.saturating_add(owner.len);
+        if target_span.offset.saturating_add(target_span.len) != owner_end {
+            return Err(format!("{role} target does not end the test"));
+        }
+        let (between_start, require_leading_operator) = if let Some(operand) = operand {
+            let operand_end = operand.offset.saturating_add(operand.len);
+            if operand.offset != owner.offset || operand_end > target_span.offset {
+                return Err(format!("{role} operand is not before the target"));
+            }
+            (operand_end, false)
+        } else {
+            if owner.offset > target_span.offset {
+                return Err(format!("{role} target starts before the test"));
+            }
+            (owner.offset, true)
+        };
+        let Some(between) = self
+            .document
+            .source
+            .as_str()
+            .get(between_start..target_span.offset)
+        else {
+            return Err(format!("{role} operator span is out of bounds"));
+        };
+        if !slice_is_operator_between(between, operator, require_leading_operator) {
+            return Err(format!(
+                "{role} source between operand and target is not {operator:?}"
+            ));
+        }
+        Ok(())
+    }
+
     /// A position recorded as end of input must be the zero-width span at the end of the source.
     fn end_of_input(&self, span: &Span, role: &str) -> Result<(), String> {
         let end = self.document.source.len();
@@ -129,6 +286,82 @@ impl ProvenanceValidator<'_> {
 }
 
 impl Visitor for ProvenanceValidator<'_> {
+    fn visit_expression(&mut self, node: &Node<Expression>) {
+        if self.error.is_none() {
+            match &node.value {
+                Expression::MetaClassification { operand, metaclass } => {
+                    self.check(self.classification_target(
+                        operand,
+                        &node.span,
+                        "metaclassification operand",
+                    ));
+                    self.check(self.classification_target(
+                        metaclass,
+                        &node.span,
+                        "metaclassification target",
+                    ));
+                    let operand_span = self.reference_span(operand);
+                    self.check(self.test_order(
+                        operand_span.as_ref(),
+                        metaclass,
+                        &node.span,
+                        "@@",
+                        "metaclassification",
+                    ));
+                }
+                Expression::TypeCheck {
+                    kind,
+                    operand,
+                    type_name,
+                } => match kind {
+                    TypeCheckKind::At => {
+                        self.check(self.classification_target(
+                            type_name,
+                            &node.span,
+                            "classification target",
+                        ));
+                        let operand_span = operand.as_ref().map(|operand| operand.span);
+                        self.check(self.test_order(
+                            operand_span.as_ref(),
+                            type_name,
+                            &node.span,
+                            "@",
+                            "classification",
+                        ));
+                    }
+                    // Legacy `istype`, `hastype`, and `as` keep permissive targets (documented gap).
+                    TypeCheckKind::Istype | TypeCheckKind::Hastype | TypeCheckKind::As => {}
+                },
+                // Other expression variants have no classification-target provenance constraints.
+                Expression::LiteralInteger(_)
+                | Expression::LiteralReal(_)
+                | Expression::LiteralString(_)
+                | Expression::LiteralBoolean(_)
+                | Expression::LiteralInfinity
+                | Expression::FeatureRef(_)
+                | Expression::MemberAccess { .. }
+                | Expression::Index { .. }
+                | Expression::Bracket { .. }
+                | Expression::BinaryOp { .. }
+                | Expression::UnaryOp { .. }
+                | Expression::Invocation { .. }
+                | Expression::MetaCast { .. }
+                | Expression::Select { .. }
+                | Expression::Collect { .. }
+                | Expression::Null
+                | Expression::Sequence { .. }
+                | Expression::Constructor { .. }
+                | Expression::FeatureChainRef(_)
+                | Expression::CollectionOp { .. }
+                | Expression::MetadataAccess(_)
+                | Expression::Conditional { .. }
+                | Expression::Extent { .. }
+                | Expression::BodyExpr(_) => {}
+            }
+        }
+        walk_expression(self, node);
+    }
+
     fn visit_declaration_name(&mut self, name: &DeclarationName) {
         let span = name.span();
         if span.len == 0 || !self.document.source.validates_span(span) {

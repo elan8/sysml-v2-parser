@@ -297,6 +297,19 @@ fn filter_conditions(pkg: &Package) -> Vec<&Node<Expression>> {
     Vec::new()
 }
 
+/// An operand-less `@Metaclass` filter test. `is_classification` also matches infix `x @ T`, so
+/// the filter shape is pinned by its `At` kind and absent operand.
+fn is_operand_less_at(expression: &Expression) -> bool {
+    matches!(
+        expression,
+        Expression::TypeCheck {
+            kind: TypeCheckKind::At,
+            operand: None,
+            ..
+        }
+    )
+}
+
 #[test]
 fn filter_expressions_use_classification_ast() {
     let root = parse(&fixture("expression-classification.sysml")).expect("parse");
@@ -307,8 +320,8 @@ fn filter_expressions_use_classification_ast() {
     match &filters[0].value {
         Expression::BinaryOp { op, left, right } => {
             assert_eq!(op.as_str(), "||");
-            assert!(matches!(left.value, Expression::Classification { .. }));
-            assert!(matches!(right.value, Expression::Classification { .. }));
+            assert!(is_operand_less_at(&left.value));
+            assert!(is_operand_less_at(&right.value));
         }
         other => panic!("expected or of classifications, got {other:?}"),
     }
@@ -316,7 +329,16 @@ fn filter_expressions_use_classification_ast() {
     match &filters[1].value {
         Expression::UnaryOp { op, operand } => {
             assert_eq!(op.as_str(), "not");
-            assert!(matches!(operand.value, Expression::Classification { .. }));
+            // A bare `not @T` is refused (Pilot rejects it); the parenthesized test is the valid form.
+            match &operand.value {
+                Expression::Sequence { operands, .. } => {
+                    assert_eq!(operands.value.elements.len(), 1);
+                    assert!(is_operand_less_at(
+                        &operands.value.elements[0].expression.value
+                    ));
+                }
+                other => panic!("expected parenthesized classification, got {other:?}"),
+            }
         }
         other => panic!("expected not classification, got {other:?}"),
     }
@@ -324,7 +346,7 @@ fn filter_expressions_use_classification_ast() {
     match &filters[2].value {
         Expression::BinaryOp { op, left, right } => {
             assert_eq!(op.as_str(), "&&");
-            assert!(matches!(left.value, Expression::Classification { .. }));
+            assert!(is_operand_less_at(&left.value));
             assert!(
                 matches!(&right.value, Expression::MemberAccess { .. })
                     || matches!(&right.value, Expression::FeatureRef(_))

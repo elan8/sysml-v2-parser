@@ -718,6 +718,157 @@ mod serde_tests {
     }
 
     #[test]
+    fn parsed_document_rejects_a_metaclassification_operand_outside_its_node() {
+        let document =
+            crate::parse("package P { part def A; part def Probe { allocate a.b to c.d; attribute m = Pkg::m @@ A; } }")
+                .expect("parse metaclassification");
+        let mut encoded = serde_json::to_value(document).expect("serialize document");
+        // `a.b` in the allocation is a real dotted feature chain (its gap is `.`), so the arena
+        // accepts it. Redirect the `@@` operand to it: every identity resolves and the separators
+        // agree with the source, but a metaclassification operand must be a `QualifiedName` owned
+        // by its own expression.
+        let segments = encoded["qualified_references"]["segments"]
+            .as_array()
+            .expect("segment storage")
+            .clone();
+        let references = encoded["qualified_references"]["references"]
+            .as_array()
+            .expect("reference storage")
+            .clone();
+        let dotted = references
+            .iter()
+            .position(|reference| {
+                let start = reference["segments"]["start"].as_u64().unwrap_or(0) as usize;
+                let len = reference["segments"]["len"].as_u64().unwrap_or(0) as usize;
+                segments
+                    .get(start..start + len)
+                    .is_some_and(|range| range.iter().any(|s| s["separator_before"] == "Dot"))
+            })
+            .expect("a dotted reference in the document");
+        let operand = find_field_mut(&mut encoded, "operand").expect("metaclassification operand");
+        *operand = serde_json::json!(dotted);
+        let error = serde_json::from_value::<ParsedDocument>(encoded)
+            .expect_err("a metaclassification operand outside its expression must be rejected");
+        assert!(error
+            .to_string()
+            .contains("lies outside the node that owns it"));
+    }
+
+    #[test]
+    fn parsed_document_rejects_a_metaclassification_with_swapped_operand_and_target() {
+        let document =
+            crate::parse("package P { part def A; part def Probe { attribute m = Pkg::m @@ A; } }")
+                .expect("parse metaclassification");
+        let mut encoded = serde_json::to_value(document).expect("serialize document");
+        // Both references lie inside the test, so only their order and roles distinguish them. The
+        // swapped target `Pkg::m` ends before the test does, so the end check rejects it first.
+        let operand = find_field_mut(&mut encoded, "operand")
+            .expect("metaclassification operand")
+            .clone();
+        let metaclass = find_field_mut(&mut encoded, "metaclass")
+            .expect("metaclassification target")
+            .clone();
+        *find_field_mut(&mut encoded, "operand").expect("metaclassification operand") = metaclass;
+        *find_field_mut(&mut encoded, "metaclass").expect("metaclassification target") = operand;
+        let error = serde_json::from_value::<ParsedDocument>(encoded)
+            .expect_err("swapped metaclassification operand and target must be rejected");
+        assert!(error.to_string().contains("target does not end the test"));
+    }
+
+    #[test]
+    fn parsed_document_rejects_a_classification_target_pointing_at_an_owned_dotted_chain() {
+        // Parse a valid qualified target `A::b`, then turn `::` into `.` in both the source and
+        // the recorded segment separator so the arena accepts it as a dotted feature chain inside
+        // the same classification node; provenance validation must still reject it.
+        let document =
+            crate::parse("package P { part def A; part def Probe { attribute m = x @ A::b; } }")
+                .expect("parse classification");
+        let mut encoded = serde_json::to_value(document).expect("serialize document");
+        encoded["source"] = serde_json::json!(encoded["source"]
+            .as_str()
+            .expect("source")
+            .replace("A::b", "A. b"));
+        let segments = encoded["qualified_references"]["segments"]
+            .as_array_mut()
+            .expect("segment storage");
+        let b_seg = segments
+            .iter_mut()
+            .find(|s| s["separator_before"].is_string())
+            .expect("qualified segment with :: separator");
+        b_seg["separator_before"] = serde_json::json!("Dot");
+        let error = serde_json::from_value::<ParsedDocument>(encoded)
+            .expect_err("a classification target with a dotted separator must be rejected");
+        assert!(error.to_string().contains("dotted feature chain"));
+    }
+
+    #[test]
+    fn parsed_document_rejects_a_metaclassification_with_reserved_segment_after_language_flip() {
+        let document = crate::parse_with_name_language(
+            "package P { feature m = Pkg::part @@ M; }",
+            NameLanguage::Kerml,
+        )
+        .expect("parse KerML metaclassification");
+        let mut encoded = serde_json::to_value(document).expect("serialize document");
+        encoded["name_language"] = serde_json::json!(NameLanguage::Sysml);
+        let error = serde_json::from_value::<ParsedDocument>(encoded)
+            .expect_err("reserved SysML segment in metaclassification operand must be rejected");
+        assert!(error.to_string().contains("unquoted reserved segment"));
+    }
+
+    #[test]
+    fn parsed_document_validates_classification_operator_tokens_and_operand_presence() {
+        // Corrupted `@` operator byte (`@` -> `+`).
+        let doc = crate::parse("package P { part def A; part def Probe { attribute m = x @ A; } }")
+            .expect("parse @");
+        let mut encoded = serde_json::to_value(doc).expect("serialize @");
+        encoded["source"] = serde_json::json!(encoded["source"]
+            .as_str()
+            .expect("source")
+            .replace("x @ A", "x + A"));
+        let err = serde_json::from_value::<ParsedDocument>(encoded)
+            .expect_err("corrupted @ operator must be rejected");
+        assert!(err
+            .to_string()
+            .contains("source between operand and target is not"));
+
+        // Corrupted `@@` operator bytes (`@@` -> `==`).
+        let doc =
+            crate::parse("package P { part def A; part def Probe { attribute m = x @@ A; } }")
+                .expect("parse @@");
+        let mut encoded = serde_json::to_value(doc).expect("serialize @@");
+        encoded["source"] = serde_json::json!(encoded["source"]
+            .as_str()
+            .expect("source")
+            .replace("x @@ A", "x == A"));
+        let err = serde_json::from_value::<ParsedDocument>(encoded)
+            .expect_err("corrupted @@ operator must be rejected");
+        assert!(err
+            .to_string()
+            .contains("source between operand and target is not"));
+
+        // Dropped operand on `1 @ A` (`operand: None` cannot match source starting with `1`).
+        let doc = crate::parse("package P { part def A; part def Probe { attribute m = 1 @ A; } }")
+            .expect("parse 1 @ A");
+        let mut encoded = serde_json::to_value(doc).expect("serialize 1 @ A");
+        *find_field_mut(&mut encoded, "operand").expect("classification operand") =
+            serde_json::Value::Null;
+        let err = serde_json::from_value::<ParsedDocument>(encoded)
+            .expect_err("dropped operand must be rejected");
+        assert!(err
+            .to_string()
+            .contains("source between operand and target is not"));
+
+        // Valid note-separated control (`x @ //* c */ A`).
+        let doc = crate::parse(
+            "package P { part def A; part def Probe { attribute m = x @ //* c */ A; } }",
+        )
+        .expect("parse note-separated @");
+        let encoded = serde_json::to_value(doc).expect("serialize note-separated @");
+        serde_json::from_value::<ParsedDocument>(encoded)
+            .expect("note-separated classification must round-trip");
+    }
+
+    #[test]
     fn parsed_document_rejects_an_out_of_bounds_segment_range() {
         let mut encoded =
             serde_json::to_value(document_with_reference()).expect("serialize document");

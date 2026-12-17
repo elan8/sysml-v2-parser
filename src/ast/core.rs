@@ -170,12 +170,13 @@ impl BinaryOperator {
     }
 }
 
-/// KerML type-check operator (`istype`, `hastype`, `as`).
+/// KerML type-check operator (`istype`, `hastype`, `@`, `as`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum TypeCheckKind {
     Istype,
     Hastype,
+    At,
     As,
 }
 
@@ -326,16 +327,18 @@ pub enum Expression {
         callee: Box<Node<Expression>>,
         args: Vec<Argument>,
     },
-    /// Metadata classification: `@Metaclass` (e.g. `@SysML::PartUsage`).
-    Classification {
-        metaclass: QualifiedReferenceId,
-    },
     /// Reflective meta cast: `expr meta Metaclass` (e.g. `userActions meta SysML::Usage`).
     MetaCast {
         base: Box<Node<Expression>>,
         metaclass: QualifiedReferenceId,
     },
-    /// Type test: `expr istype Type`, `expr hastype Type`, or `expr as Type`.
+    /// Metaclassification test: `name @@ Metaclass` (KerML `MetaclassificationTestOperator`).
+    MetaClassification {
+        operand: QualifiedReferenceId,
+        metaclass: QualifiedReferenceId,
+    },
+    /// Type test: `expr istype Type`, `expr hastype Type`, `expr @ Type`, or `expr as Type`
+    /// (or operand-less `istype Type`, `@Type`, etc.).
     TypeCheck {
         kind: TypeCheckKind,
         operand: Option<Box<Node<Expression>>>,
@@ -363,7 +366,7 @@ pub enum Expression {
     /// Constructor/instantiation expression: `new Type(...)` (KerML `ConstructorExpression`,
     /// BNF 8.2.5.8.3). `type_name` is an arena-backed qualified type reference, consistent with
     /// [`Expression::TypeCheck`], [`Expression::MetaCast`], and
-    /// [`Expression::Classification`]. `new Foo::Bar(...)` names a type, not a dotted feature
+    /// [`Expression::MetaClassification`]. `new Foo::Bar(...)` names a type, not a dotted feature
     /// access path.
     Constructor {
         type_name: QualifiedReferenceId,
@@ -389,9 +392,9 @@ pub enum Expression {
         dot_shorthand: bool,
     },
     /// Metadata-access expression: `expr.metadata` (KerML `MetadataAccessExpression`, BNF
-    /// 8.2.5.8.3: `ElementReferenceMember '.' 'metadata'`). Distinct from [`Expression::Classification`]
-    /// (`@Metaclass`, tests whether an element is classified by a metaclass) and
-    /// [`Expression::MetaCast`] (`expr meta Metaclass`, reflective cast) -- this accesses the
+    /// 8.2.5.8.3: `ElementReferenceMember '.' 'metadata'`). Distinct from [`Expression::TypeCheck`]
+    /// (`@Type`, classification test), [`Expression::MetaClassification`] (`name @@ Metaclass`),
+    /// and [`Expression::MetaCast`] (`expr meta Metaclass`, reflective cast) -- this accesses the
     /// metadata Feature/Element object itself for the referenced element.
     MetadataAccess(Box<Node<Expression>>),
     /// Conditional: `if <test> ? <then> else <else>` (KerML ConditionalExpression; validation
@@ -555,7 +558,7 @@ fn take_expression_children(expr: &mut Expression, out: &mut Vec<Node<Expression
         | Expression::LiteralBoolean(_)
         | Expression::LiteralInfinity
         | Expression::FeatureRef(_)
-        | Expression::Classification { .. }
+        | Expression::MetaClassification { .. }
         | Expression::Null
         | Expression::FeatureChainRef(_)
         | Expression::Extent { .. } => {}
@@ -943,12 +946,27 @@ impl Expression {
         matches!(self, Self::LiteralBoolean(_))
     }
 
-    /// Whether this expression is a metadata `@Metaclass` classification.
+    /// Whether this expression is an `@` classification test: either the operand-less `@Type`
+    /// form used by filter conditions or the infix `x @ Type` form.
+    ///
+    /// Every such expression also satisfies [`Self::is_type_check`]; test this predicate first
+    /// when the two must be routed differently. The forms are told apart by the operand:
+    /// `TypeCheck { kind: TypeCheckKind::At, operand: None, .. }` is `@Type`, and `Some(_)` is
+    /// `x @ Type`. The `@@` metaclassification test is [`Expression::MetaClassification`] and
+    /// satisfies neither predicate.
     pub fn is_classification(&self) -> bool {
-        matches!(self, Self::Classification { .. })
+        matches!(
+            self,
+            Self::TypeCheck {
+                kind: TypeCheckKind::At,
+                ..
+            }
+        )
     }
 
-    /// Whether this expression is a KerML type test (`istype` / `hastype` / `as`).
+    /// Whether this expression is a KerML type test (`istype` / `hastype` / `@` / `as`), with or
+    /// without an operand. This includes every `@` classification test (operand-less `@Type`
+    /// filters and infix `x @ Type`), which [`Self::is_classification`] singles out.
     pub fn is_type_check(&self) -> bool {
         matches!(self, Self::TypeCheck { .. })
     }

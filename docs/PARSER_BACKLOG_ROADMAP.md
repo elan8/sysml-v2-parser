@@ -162,7 +162,7 @@ Parser changes unlock diagnostics only after Spec42 projects new AST fields. **H
 | `metadata_keyword_unresolved` (`#Tag`) | Yes — `MetadataKeywordUsage` (simple `#name`) | Walk new node in part/state/requirement builders | [AST-SEMANTIC-COVERAGE](https://github.com/spec42/spec42/blob/main/docs/engineering/AST-SEMANTIC-COVERAGE.md) |
 | `viewpoint_reference_unresolved` (stakeholder/purpose) | Yes — `StakeholderMember`, `PurposeMember` | Extend collector for new ref spans | same |
 | `viewpoint_rep_language_unresolved` | Partial — `rep` in requirement body | Wire `TextualRep` + `language_span` in graph | same |
-| `transition_guard_non_boolean`, filters, assignments | **Done** — `Expression::Classification`, `exprClass` AST walk (0.23.0) | — | same |
+| `transition_guard_non_boolean`, filters, assignments | **Done** — `exprClass` AST walk (0.23.0; filters then used the historical `Expression::Classification`, since replaced by `Expression::TypeCheck` with `TypeCheckKind::At` and `operand: None`) | — | same |
 | Typed `stakeholder name : Type` | **Done** — `StakeholderMember` with optional typing (0.23.0) | Graph: `stakeholderType` + typing edge | same |
 | `assignment_value_incompatible` in case bodies | **Done** — `AttributeDef.value_span` + verification graph (0.23.0) | — | same |
 | Initial state via `first` | Yes — `Transition.is_initial` | Align with `ThenStmt` initial edges | same |
@@ -214,7 +214,7 @@ Items from [SPEC42-DIAGNOSTICS-PARSER-IMPROVEMENTS.md](./SPEC42-DIAGNOSTICS-PARS
 | Item | Status | Remaining work |
 | ---- | ------ | -------------- |
 | Operator classification | **Done** — `BinaryOperator`, `UnaryOperator` | — |
-| `@Metaclass` classification | **Done** — `Expression::Classification` | Spec42 `exprClass` on filter/guard nodes |
+| `@Metaclass` classification | **Done** — operand-less `@M`: `Expression::TypeCheck { kind: TypeCheckKind::At, operand: None, .. }`; infix `x @ T`: the same variant with `operand: Some(_)`; `x @@ M`: `Expression::MetaClassification` | Spec42 `exprClass` on filter/guard nodes |
 | `istype` / `hastype` / `as` | **Done** — `Expression::TypeCheck` | Filter/guard contexts |
 | `select` / `collect` | **Done** — `Expression::Select` / `Collect` | — |
 

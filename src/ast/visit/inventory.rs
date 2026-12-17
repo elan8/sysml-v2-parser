@@ -1607,6 +1607,7 @@ macro_rules! ast_traversal {
             match node {
                 TypeCheckKind::Istype => {}
                 TypeCheckKind::Hastype => {}
+                TypeCheckKind::At => {}
                 TypeCheckKind::As => {}
             }
         }
@@ -1690,11 +1691,12 @@ macro_rules! ast_traversal {
                         visitor.visit_argument(inner);
                     }
                 }
-                Expression::Classification { metaclass } => {
-                    visitor.visit_qualified_reference(metaclass);
-                }
                 Expression::MetaCast { base, metaclass } => {
                     visitor.visit_expression(&$($mutability)? **base);
+                    visitor.visit_qualified_reference(metaclass);
+                }
+                Expression::MetaClassification { operand, metaclass } => {
+                    visitor.visit_qualified_reference(operand);
                     visitor.visit_qualified_reference(metaclass);
                 }
                 Expression::TypeCheck { kind, operand, type_name } => {
