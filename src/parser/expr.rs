@@ -215,6 +215,34 @@ fn literal_only(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> {
     .parse(input)
 }
 
+/// One `MultiplicityExpressionMember` operand, `LiteralExpression | FeatureReferenceExpression`
+/// (SysML BNF 505-506), read as a single token after leading trivia.
+///
+/// `LiteralExpression` spells no sign, so a leading `+` or `-` is refused instead of being read
+/// as part of a numeric literal. `FeatureReferenceExpression` is a `QualifiedName`, so a dotted
+/// chain is not read and an unquoted reserved keyword is not a segment (`'part'` still is).
+/// Nothing after the token is consumed: the caller decides which delimiter may follow it.
+pub(crate) fn multiplicity_bound_operand(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> {
+    let (input, _) = ws_and_notes(input)?;
+    if matches!(input.fragment().first(), Some(b'+' | b'-')) {
+        return Err(nom::Err::Error(nom::error::Error::new(
+            input,
+            nom::error::ErrorKind::Char,
+        )));
+    }
+    alt((literal_only, unreserved_feature_ref)).parse(input)
+}
+
+/// `FeatureReferenceExpression` whose `QualifiedName` has no unquoted reserved segment.
+fn unreserved_feature_ref(input: Input<'_>) -> IResult<Input<'_>, Node<Expression>> {
+    let start = input;
+    let (input, reference) = crate::parser::lex::qualified_reference_without_reserved_names(input)?;
+    Ok((
+        input,
+        node_from_to(start, input, Expression::FeatureRef(reference)),
+    ))
+}
+
 /// KerML null value: the `null` keyword. Empty parens `()` are a *separate* production
 /// (`Expression::Null` too, but spelled `(` `)`) handled directly by the iterative expression
 /// engine below, alongside every other `(`-led construct, since -- like any parenthesized group --

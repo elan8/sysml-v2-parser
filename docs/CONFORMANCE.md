@@ -25,7 +25,7 @@ matches the pin.
 ./scripts/fetch-sysml-v2-release.sh 2026-05   # optional override
 ```
 
-The `2026-05` pin is **unreleased** and uses AST schema **307**; v0.62.0 shipped the `2026-04` pin
+The `2026-05` pin is **unreleased** and uses an AST schema above 305 (`PARSE_AST_VERSION` is the authority); v0.62.0 shipped the `2026-04` pin
 with schema 305. The same source can parse to a different result under the two pins, so schema 305
 envelopes must be reparsed from source, not relabeled.
 

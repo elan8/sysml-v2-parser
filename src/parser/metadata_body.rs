@@ -15,6 +15,7 @@ use nom::IResult;
 use nom::Parser;
 
 const METADATA_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"@",
     b"metadata",
     b"ref",

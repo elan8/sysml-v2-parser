@@ -83,6 +83,8 @@ pub type ConstraintDefBody = Body<ConstraintDefBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ConstraintDefBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     Error(Node<ParseErrorNode>),
     /// The complete `AnnotatingElement` production; see [`crate::ast::AnnotatingMember`].
     Annotating(AnnotatingMember),
@@ -234,6 +236,8 @@ pub struct CalcDefBodyLibraryPackageMember {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[allow(clippy::large_enum_variant)]
 pub enum CalcDefBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     Error(Node<ParseErrorNode>),
     /// The complete `AnnotatingElement` production; see [`crate::ast::AnnotatingMember`].
     Annotating(AnnotatingMember),
@@ -681,6 +685,8 @@ pub type RenderingUsageBody = Body<RenderingUsageBodyElement>;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[allow(clippy::large_enum_variant)]
 pub enum RenderingUsageBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 
@@ -743,6 +749,8 @@ pub type RenderingDefBody = Body<RenderingDefBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum RenderingDefBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 

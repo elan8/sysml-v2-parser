@@ -11,8 +11,9 @@ use super::EmitError;
 use crate::ast::{
     ActionDef, ActionDefBody, ActionDefBodyElement, ActionUsage, ActionUsageBody,
     ActionUsageBodyElement, ActionUsageKeyword, Allocate, AssignStmt, ExhibitState, InOutDecl,
-    Perform, PerformActionTarget, PerformBody, PerformBodyElement, PerformInOutBinding, StateDef,
-    StateDefBody, StateDefBodyElement, StateUsage, ThenAction, ThenTarget, UsageDeclaration,
+    Node, Perform, PerformActionTarget, PerformBody, PerformBodyElement, PerformInOutBinding,
+    StateDef, StateDefBody, StateDefBodyElement, StateUsage, ThenAction, ThenTarget,
+    UsageDeclaration,
 };
 
 pub(crate) fn emit_inout_decl(
@@ -1080,6 +1081,9 @@ fn emit_state_def_body_element(
     el: &StateDefBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        StateDefBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         StateDefBodyElement::VariantUsage(member) => {
             super::structure::emit_variant_usage(w, path, &member.value)
         }
@@ -1714,7 +1718,7 @@ fn emit_merge_stmt(
         "merge",
         merge.membership.visibility,
         &merge.prefix,
-        &merge.declaration,
+        merge.declaration.as_ref(),
         &merge.body,
     )
 }
@@ -1730,7 +1734,7 @@ fn emit_decision_stmt(
         "decide",
         decision.membership.visibility,
         &decision.prefix,
-        &decision.declaration,
+        decision.declaration.as_ref(),
         &decision.body,
     )
 }
@@ -1746,7 +1750,7 @@ fn emit_join_stmt(
         "join",
         join.membership.visibility,
         &join.prefix,
-        &join.declaration,
+        join.declaration.as_ref(),
         &join.body,
     )
 }
@@ -1762,12 +1766,12 @@ fn emit_fork_stmt(
         "fork",
         fork.membership.visibility,
         &fork.prefix,
-        &fork.declaration,
+        fork.declaration.as_ref(),
         &fork.body,
     )
 }
 
-/// All four `ControlNode` productions share an empty-or-named declaration followed by their
+/// All four `ControlNode` productions share an optional `UsageDeclaration` followed by their
 /// mandatory action body. Keep declaration emission typed so anonymous controls do not acquire a
 /// fabricated name or spacing before `;` / `{`.
 fn emit_control_node(
@@ -1776,18 +1780,14 @@ fn emit_control_node(
     keyword: &str,
     visibility: Option<crate::ast::Visibility>,
     prefix: &crate::ast::ControlNodePrefix,
-    declaration: &crate::ast::ControlNodeDeclaration,
+    declaration: Option<&Node<UsageDeclaration>>,
     body: &crate::ast::FirstMergeBody,
 ) -> Result<(), EmitError> {
     emit_visibility(w, visibility);
     crate::emit::structure::emit_control_node_prefix(w, path, prefix)?;
     w.push_str(keyword);
-    match declaration {
-        crate::ast::ControlNodeDeclaration::Anonymous => {}
-        crate::ast::ControlNodeDeclaration::Named(name) => {
-            w.push_char(' ');
-            emit_expression(w, &name.value)?;
-        }
+    if let Some(declaration) = declaration {
+        emit_usage_declaration(w, path, &declaration.value)?;
     }
     emit_first_merge_body(w, path, body)
 }
@@ -1899,6 +1899,9 @@ pub(crate) fn emit_occurrence_body_element(
     el: &crate::ast::OccurrenceBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        crate::ast::OccurrenceBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         crate::ast::OccurrenceBodyElement::ExtendedDefinition(member) => {
             super::root::emit_extended_definition(w, path, &member.value)
         }
@@ -1938,6 +1941,12 @@ pub(crate) fn emit_occurrence_body_element(
         }
         crate::ast::OccurrenceBodyElement::Satisfy(s) => {
             super::requirement::emit_satisfy(w, path, &s.value)
+        }
+        crate::ast::OccurrenceBodyElement::RequirementUsage(r) => {
+            super::requirement::emit_requirement_usage(w, path, &r.value)
+        }
+        crate::ast::OccurrenceBodyElement::ConcernUsage(c) => {
+            super::requirement::emit_concern_usage(w, path, &c.value)
         }
         crate::ast::OccurrenceBodyElement::PortUsage(p) => {
             crate::emit::structure::emit_port_usage(w, path, &p.value)

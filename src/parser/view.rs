@@ -261,6 +261,10 @@ fn rendering_usage_body_element(
             crate::parser::body::annotating_member,
             RenderingUsageBodyElement::Annotating,
         ),
+        map(
+            crate::parser::dependency::dependency,
+            RenderingUsageBodyElement::Dependency,
+        ),
         map(view_usage, |n| {
             RenderingUsageBodyElement::ViewUsage(Box::new(n))
         }),
@@ -477,6 +481,10 @@ fn rendering_def_body_element(
         map(
             crate::parser::body::annotating_member,
             RenderingDefBodyElement::Annotating,
+        ),
+        map(
+            crate::parser::dependency::dependency,
+            RenderingDefBodyElement::Dependency,
         ),
         map(
             crate::parser::connector::ref_decl,

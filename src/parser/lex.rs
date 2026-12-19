@@ -105,6 +105,7 @@ pub(crate) const PART_BODY_STARTERS: &[&[u8]] = &[
 ];
 
 pub(crate) const PORT_DEF_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b":>>",
     b":>",
     b"doc",
@@ -144,6 +145,7 @@ pub(crate) const PORT_DEF_BODY_STARTERS: &[&[u8]] = &[
 /// malformed member before `ref port q;` scanned past the prefix and consumed the usage. See
 /// `planning/port-usage-prefix-matrix.md` §6.
 pub(crate) const PORT_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b":>>",
     b":>",
     b"doc",
@@ -237,6 +239,7 @@ pub(crate) const REQUIREMENT_BODY_STARTERS: &[&[u8]] = &[
 
 #[allow(dead_code)]
 pub(crate) const STATE_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"package",
     b"library",
     b"standard",
@@ -287,6 +290,7 @@ pub(crate) const STATE_BODY_STARTERS: &[&[u8]] = &[
 ];
 
 pub(crate) const USE_CASE_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"variant",
     b"@",
     b"abstract",
@@ -328,9 +332,34 @@ pub(crate) const USE_CASE_BODY_STARTERS: &[&[u8]] = &[
     b"snapshot",
     b"timeslice",
     b"variation",
+    // Keywords of members `use_case_def_body_element` dispatches (nested case usages, the
+    // `ActionBodyItem` members, imports, annotating members and flow forms), so recovery after a
+    // malformed member stops before them instead of running to their `;`.
+    b"accept",
+    b"assert",
+    b"comment",
+    b"decide",
+    b"exhibit",
+    b"fork",
+    b"if",
+    b"import",
+    b"item",
+    b"join",
+    b"language",
+    b"loop",
+    b"merge",
+    b"message",
+    b"rep",
+    b"send",
+    b"succession",
+    b"terminate",
+    b"use",
+    b"verification",
+    b"while",
 ];
 
 pub(crate) const CALC_DEF_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"@",
     b"attribute",
     b"doc",
@@ -423,6 +452,7 @@ pub(crate) const CALCULATION_ACTION_STARTERS: &[&[u8]] = &[
 ];
 
 pub(crate) const CONSTRAINT_DEF_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"doc",
     b"@",
     b"in",
@@ -462,6 +492,7 @@ pub(crate) const RELATIONSHIP_BODY_STARTERS: &[&[u8]] =
 /// `SatisfyRequirementUsage`; the list had none of the three, so a malformed member before any
 /// satisfy usage in a view definition body consumed it.
 pub(crate) const VIEW_DEF_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"part",
     b"item",
     b":",
@@ -538,6 +569,7 @@ pub(crate) const VIEW_BODY_STARTERS: &[&[u8]] = &[
 /// because this scope dispatches `OccurrenceUsage`, `ItemUsage` and `PartUsage`, each of which
 /// may be written with the whole shared prefix. See `planning/part-usage-prefix-matrix.md` §6.
 pub(crate) const CONNECTION_DEF_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"connect",
     b"end",
     b"ref",
@@ -587,6 +619,7 @@ pub(crate) const CONNECTION_DEF_BODY_STARTERS: &[&[u8]] = &[
 /// the rest of FIRST(`PortUsage`) are added here with the seam that makes a port usage in this
 /// scope carry the whole shared prefix; see `planning/port-usage-prefix-matrix.md` §6 and §10.1.
 pub(crate) const INTERFACE_DEF_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"connect",
     // `InterfaceOccurrenceUsageElement` includes `BehaviorUsageElement`, whose ConstraintUsage
     // alternative owns the full occurrence-prefix and calculation-body grammar.
@@ -625,6 +658,7 @@ pub(crate) const INTERFACE_DEF_BODY_STARTERS: &[&[u8]] = &[
 /// through the existing `FlowUsage` owner. Every accepted prefix is listed so recovery resumes
 /// before a valid later member instead of absorbing it into the preceding malformed span.
 pub(crate) const INTERFACE_USAGE_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"ref",
     b"end",
     b"flow",
@@ -1226,8 +1260,10 @@ pub(crate) enum ReferencePathKind {
 ///
 /// A `QualifiedName`'s segments are `NAME`s, and a reserved keyword is never a `NAME`. A quoted
 /// name is not a keyword however it is spelled, so `#'part'` is a legitimate reference and `#part`
-/// is not. Used by [`qualified_reference_without_reserved_names`] and by the expression parser's
-/// validation of an already-parsed `@@` operand's arena segments.
+/// is not. Used only where a reference or declared name sits directly in front of another
+/// production's keyword -- see [`qualified_reference_without_reserved_names`] and
+/// [`identification_before_unreserved`] -- and by the expression parser's validation of an
+/// already-parsed `@@` operand's arena segments.
 pub(crate) fn segment_is_reserved_keyword(input: Input<'_>) -> bool {
     let fragment = input.fragment();
     if fragment.first().is_some_and(|byte| *byte == b'\'') {
@@ -1381,6 +1417,8 @@ pub(crate) fn qualified_reference(input: Input<'_>) -> IResult<Input<'_>, Qualif
 ///   1052-1053), for both operand-less `@M` and infix `x @ T` / `x @@ M`. A reserved segment
 ///   ends the reference, so SysML `[@part]` and `@Pkg::part` leave the keyword unconsumed and
 ///   are recovered, while `[@'part']` and `@Pkg::'part'` stay legal.
+/// - `DependencyDeclaration`'s client and supplier lists, which sit next to `from` and `to`: the
+///   keyword-less alternative read `dependency from to B;` as the client `from`.
 ///
 /// Rejection happens during the validation walk, before any arena mutation, so nothing
 /// speculative is allocated.
@@ -1403,6 +1441,18 @@ pub(crate) fn qualified_declaration_name(
 /// Parse a source-backed semantic path with authored `::` and `.` separators.
 pub(crate) fn reference_path(input: Input<'_>) -> IResult<Input<'_>, QualifiedReferenceId> {
     let (input, (reference, _)) = source_backed_reference(input, true, false, false)?;
+    Ok((input, reference))
+}
+
+/// [`reference_path`], refusing any unquoted reserved keyword as a segment.
+///
+/// For a specialization target directly in front of a member that a control node's body may hold:
+/// a dangling `decide d :>` must not take the next line's `fork` as its target and that member's
+/// `;` as its own. Rejection happens during the validation walk, before any arena mutation.
+pub(crate) fn reference_path_without_reserved_names(
+    input: Input<'_>,
+) -> IResult<Input<'_>, QualifiedReferenceId> {
+    let (input, (reference, _)) = source_backed_reference(input, true, false, true)?;
     Ok((input, reference))
 }
 
@@ -1578,6 +1628,37 @@ pub(crate) fn identification_before<'a>(
         .iter()
         .any(|keyword| starts_with_keyword(peek.fragment(), keyword))
     {
+        return Ok((
+            input,
+            Identification {
+                short_name,
+                name: None,
+            },
+        ));
+    }
+    let (input, decl_name) = opt(preceded(ws_and_notes, name)).parse(input)?;
+    Ok((
+        input,
+        Identification {
+            short_name,
+            name: decl_name,
+        },
+    ))
+}
+
+/// `Identification` whose optional long name stops before any unquoted reserved keyword of the
+/// active language, which includes every SysML specialization and multiplicity keyword
+/// (`defined`, `subsets`, `redefines`, `ordered`, ...). A keyword that follows the declaration
+/// therefore starts the next clause instead of becoming the name, and a missing body on a
+/// short-name-only or anonymous declaration cannot swallow a following member starter (such as
+/// `decide <'d1'>` followed by `fork;`). A quoted reserved name (`'fork'`) is still a name. The
+/// short name is read by [`short_name_prefix`] unchanged.
+pub(crate) fn identification_before_unreserved(
+    input: Input<'_>,
+) -> IResult<Input<'_>, Identification> {
+    let (input, short_name) = short_name_prefix(input)?;
+    let (peek, _) = ws_and_notes(input)?;
+    if segment_is_reserved_keyword(peek) {
         return Ok((
             input,
             Identification {

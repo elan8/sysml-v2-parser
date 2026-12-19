@@ -527,6 +527,9 @@ fn emit_part_usage_body_element(
             super::root::emit_extended_definition(w, path, &member.value)
         }
         PartUsageBodyElement::Error(error) => w.push_recovery_span(path, &error.span),
+        PartUsageBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         PartUsageBodyElement::KermlClassifier(n) => {
             super::root::emit_kerml_classifier_decl(w, path, &n.value)
         }
@@ -673,6 +676,9 @@ fn emit_attribute_body_element(
     el: &AttributeBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        AttributeBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         AttributeBodyElement::ExtendedDefinition(member) => {
             super::root::emit_extended_definition(w, path, &member.value)
         }
@@ -712,6 +718,13 @@ fn emit_attribute_body_element(
         AttributeBodyElement::OccurrenceUsage(o) => {
             super::behavior::emit_occurrence_usage(w, path, &o.value)
         }
+        AttributeBodyElement::RequirementUsage(r) => {
+            super::requirement::emit_requirement_usage(w, path, &r.value)
+        }
+        AttributeBodyElement::ConcernUsage(c) => {
+            super::requirement::emit_concern_usage(w, path, &c.value)
+        }
+        AttributeBodyElement::Satisfy(s) => super::requirement::emit_satisfy(w, path, &s.value),
         AttributeBodyElement::SuccessionUsage(s) => {
             super::behavior::emit_succession_usage(w, path, &s.value)
         }
@@ -841,6 +854,9 @@ fn emit_port_def_body_element(
     el: &PortDefBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        PortDefBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         PortDefBodyElement::ExtendedDefinition(member) => {
             super::root::emit_extended_definition(w, path, &member.value)
         }
@@ -907,6 +923,9 @@ fn emit_port_body_element(
     el: &PortBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        PortBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         PortBodyElement::ExtendedDefinition(member) => {
             super::root::emit_extended_definition(w, path, &member.value)
         }
@@ -1054,6 +1073,9 @@ fn emit_interface_def_body_element(
     el: &InterfaceDefBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        InterfaceDefBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         InterfaceDefBodyElement::ExtendedDefinition(member) => {
             super::root::emit_extended_definition(w, path, &member.value)
         }
@@ -1382,6 +1404,9 @@ fn emit_interface_usage_body_element(
     el: &InterfaceUsageBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        InterfaceUsageBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         InterfaceUsageBodyElement::ExtendedDefinition(member) => {
             super::root::emit_extended_definition(w, path, &member.value)
         }
@@ -2516,6 +2541,9 @@ fn emit_connection_def_body_element(
     el: &crate::ast::ConnectionDefBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        crate::ast::ConnectionDefBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         crate::ast::ConnectionDefBodyElement::ExtendedDefinition(member) => {
             super::root::emit_extended_definition(w, path, &member.value)
         }

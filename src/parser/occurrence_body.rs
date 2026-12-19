@@ -33,6 +33,7 @@ use nom::IResult;
 use nom::Parser;
 
 pub(crate) const OCCURRENCE_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"package",
     b"library",
     b"standard",
@@ -47,6 +48,8 @@ pub(crate) const OCCURRENCE_BODY_STARTERS: &[&[u8]] = &[
     b"assert",
     b"not",
     b"satisfy",
+    b"requirement",
+    b"concern",
     b"attribute",
     // `occurrence_body_element` owns keyword-less redefinition feature bindings. These three
     // are their complete prefix FIRST set, so recovery before a later valid binding does not
@@ -526,10 +529,17 @@ pub(crate) fn occurrence_body_element(
         }
     }
     let (input, elem) = alt((
-        map(
-            crate::parser::body::annotating_member,
-            OccurrenceBodyElement::Annotating,
-        ),
+        // Grouped into a sub-`alt` to stay under nom's 21-branch limit.
+        alt((
+            map(
+                crate::parser::body::annotating_member,
+                OccurrenceBodyElement::Annotating,
+            ),
+            map(
+                crate::parser::dependency::dependency,
+                OccurrenceBodyElement::Dependency,
+            ),
+        )),
         // Both `#` productions, in the order the grammar disambiguates them: the `ExtendedUsage`
         // member spelling requires its own `;`/`{`, so a head without one falls through to the
         // `PrefixMetadataMember` spelling, which leaves the prefixed declaration for the next
@@ -561,7 +571,20 @@ pub(crate) fn occurrence_body_element(
         // ends and an optional usage body remain source-backed rather than becoming recovery.
         map(bind_, OccurrenceBodyElement::Bind),
         map(succession_usage, OccurrenceBodyElement::SuccessionUsage),
-        map(satisfy, |n| OccurrenceBodyElement::Satisfy(Box::new(n))),
+        // `satisfy`, and the `requirement` and `concern` usages it refers to, which
+        // `DefinitionBody` admits whatever the definition kind (`NonOccurrenceUsageElement`).
+        // Grouped to stay under nom's 21-branch limit.
+        alt((
+            map(satisfy, |n| OccurrenceBodyElement::Satisfy(Box::new(n))),
+            map(
+                crate::parser::requirement::requirement_usage,
+                OccurrenceBodyElement::RequirementUsage,
+            ),
+            map(
+                crate::parser::requirement::concern_usage,
+                OccurrenceBodyElement::ConcernUsage,
+            ),
+        )),
         // Before `end_decl`, which refuses a kind keyword after `end`: `end port p : P;` is a
         // port usage that is an end. `port_usage` refuses by lookahead unless `port` follows.
         map(crate::parser::port::port_usage, |n| {

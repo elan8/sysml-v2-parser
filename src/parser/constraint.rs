@@ -238,6 +238,12 @@ pub(crate) fn constraint_def_body_element(
             ConstraintDefBodyElement::Annotating,
         )
         .parse(input)?
+    } else if starts_with_keyword(input.fragment(), b"dependency") {
+        map(
+            crate::parser::dependency::dependency,
+            ConstraintDefBodyElement::Dependency,
+        )
+        .parse(input)?
     } else if let Some((next, usage)) =
         (starts_with_keyword(after_visibility.fragment(), b"constraint")
             || starts_with_any_keyword(after_visibility.fragment(), PART_USAGE_PREFIX_STARTERS)
@@ -2154,6 +2160,12 @@ fn body_element(
         map(
             crate::parser::body::annotating_member,
             CalcDefBodyElement::Annotating,
+        )
+        .parse(input)?
+    } else if starts_with_keyword(input.fragment(), b"dependency") {
+        map(
+            crate::parser::dependency::dependency,
+            CalcDefBodyElement::Dependency,
         )
         .parse(input)?
     } else if input.fragment().starts_with(b"#") {

@@ -106,6 +106,9 @@ pub(crate) fn emit_constraint_body_element(
     el: &ConstraintDefBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        ConstraintDefBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         ConstraintDefBodyElement::Error(error) => w.push_recovery_span(path, &error.span),
         ConstraintDefBodyElement::Annotating(member) => {
             super::root::emit_annotating_member(w, path, member)
@@ -266,6 +269,9 @@ pub(crate) fn emit_calc_body_element(
     el: &CalcDefBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        CalcDefBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         CalcDefBodyElement::Error(error) => w.push_recovery_span(path, &error.span),
         CalcDefBodyElement::Annotating(member) => {
             super::root::emit_annotating_member(w, path, member)
@@ -1101,6 +1107,9 @@ pub(crate) fn emit_view_rendering(
             w.indent();
             for (i, el) in elements.iter().enumerate() {
                 match &el.value {
+                    crate::ast::RenderingUsageBodyElement::Dependency(dependency) => {
+                        super::requirement::emit_dependency(w, path, &dependency.value)?;
+                    }
                     crate::ast::RenderingUsageBodyElement::ExtendedDefinition(member) => {
                         super::root::emit_extended_definition(w, path, &member.value)?;
                     }
@@ -1224,6 +1233,9 @@ pub(crate) fn emit_rendering_def(
             w.indent();
             for (i, el) in elements.iter().enumerate() {
                 match &el.value {
+                    crate::ast::RenderingDefBodyElement::Dependency(dependency) => {
+                        super::requirement::emit_dependency(w, path, &dependency.value)?;
+                    }
                     crate::ast::RenderingDefBodyElement::ExtendedDefinition(member) => {
                         super::root::emit_extended_definition(w, path, &member.value)?;
                     }
@@ -1310,6 +1322,9 @@ pub(crate) fn emit_rendering_usage(
             w.indent();
             for (i, el) in elements.iter().enumerate() {
                 match &el.value {
+                    crate::ast::RenderingUsageBodyElement::Dependency(dependency) => {
+                        super::requirement::emit_dependency(w, path, &dependency.value)?;
+                    }
                     crate::ast::RenderingUsageBodyElement::ExtendedDefinition(member) => {
                         super::root::emit_extended_definition(w, path, &member.value)?;
                     }

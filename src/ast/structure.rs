@@ -421,6 +421,8 @@ pub type AttributeBody = Body<AttributeBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum AttributeBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 
@@ -452,6 +454,14 @@ pub enum AttributeBodyElement {
     /// `ref` / `ref part` / `ref :>> …` members in attribute / item bodies (validation `15_11`,
     /// `15_19`, `17a`, `17b`).
     RefDecl(Node<RefDecl>),
+    /// `requirement` usage in an item / attribute body: `DefinitionBody` admits it whatever the
+    /// definition kind (`item def Mission { requirement r : R; }`).
+    RequirementUsage(Node<RequirementUsage>),
+    /// `concern` usage in an item / attribute body; a `ConcernUsage` is a `RequirementUsage`.
+    ConcernUsage(Node<crate::ast::requirement::ConcernUsage>),
+    /// `satisfy` in an item / attribute body (`SatisfyRequirementUsage`), which refers to the
+    /// requirement usages the same body declares.
+    Satisfy(Box<Node<SatisfyRequirementUsage>>),
     /// Nested `part` usage inside an item / attribute body (validation `3e`, `14c`).
     PartUsage(Box<Node<PartUsage>>),
     /// Nested `item` usage inside an item / attribute body, e.g. `item picture : Picture;`
@@ -820,6 +830,8 @@ pub enum PartUsageBodyElement {
     /// action bodies already modelled this member; part usage bodies did not, so the same line
     /// was an unexpected keyword here.
     InOutDecl(Node<InOutDecl>),
+    /// A dependency admitted by `UsageBody = DefinitionBody`.
+    Dependency(Node<Dependency>),
     /// The complete `AnnotatingElement` production; see [`crate::ast::AnnotatingMember`].
     Annotating(AnnotatingMember),
     AttributeUsage(Node<AttributeUsage>),
@@ -1257,6 +1269,8 @@ pub type PortDefBody = Body<PortDefBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum PortDefBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 
@@ -1376,6 +1390,8 @@ pub type PortBody = Body<PortBodyElement>;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[allow(clippy::large_enum_variant)]
 pub enum PortBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 
@@ -1454,6 +1470,8 @@ pub type InterfaceDefBody = Body<InterfaceDefBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum InterfaceDefBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
 
     /// The complete `AnnotatingElement` production; see [`crate::ast::AnnotatingMember`].
@@ -1792,6 +1810,8 @@ pub type ConnectionDefBody = Body<ConnectionDefBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ConnectionDefBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
     ExtendedUsage(Box<Node<crate::ast::ExtendedUsage>>),
 
@@ -2075,6 +2095,8 @@ pub struct AssertConstraintMember {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[allow(clippy::large_enum_variant)]
 pub enum OccurrenceBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     Package(Box<Node<crate::ast::Package>>),
     LibraryPackage(Box<Node<crate::ast::LibraryPackage>>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
@@ -2137,6 +2159,11 @@ pub enum OccurrenceBodyElement {
     /// Port usage, e.g. the `end port supplierPort : FuelOutPort;` ends of a flow definition
     /// (training `13. Flows/Flow Definition Example.sysml`).
     PortUsage(Box<Node<PortUsage>>),
+    /// `requirement` usage. `DefinitionBody` admits it through `NonOccurrenceUsageElement`
+    /// whatever the definition kind, so `occurrence def Mission { requirement r : R; }` is legal.
+    RequirementUsage(Node<RequirementUsage>),
+    /// `concern` usage: `ConcernUsage` is a `RequirementUsage`, admitted the same way.
+    ConcernUsage(Node<crate::ast::requirement::ConcernUsage>),
 }
 
 /// Standalone succession usage directly in a definition/occurrence body (distinct from the
@@ -2378,6 +2405,8 @@ pub enum InterfaceUsage {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum InterfaceUsageBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),
 
     /// A malformed member recovered within an interface usage body.

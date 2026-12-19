@@ -1,7 +1,7 @@
 //! Dependency parsing (BNF Dependency, DependencyDeclaration).
 
 use crate::ast::{Dependency, Identification, Node, QualifiedReferenceId};
-use crate::parser::lex::{name, qualified_reference, ws1, ws_and_notes};
+use crate::parser::lex::{name, qualified_reference_without_reserved_names, ws1, ws_and_notes};
 use crate::parser::node_from_to;
 use crate::parser::Input;
 use nom::branch::alt;
@@ -12,10 +12,17 @@ use nom::sequence::preceded;
 use nom::IResult;
 use nom::Parser;
 
+/// A client or supplier list: `QualifiedName ( ',' QualifiedName )*`.
+///
+/// A `QualifiedName` segment is a `NAME`, which is never an unquoted reserved word, so the list
+/// refuses one before allocating. Accepting it let the keyword-less alternative read the `from`
+/// of `dependency from to B;` as a client after the `from` alternative had already allocated
+/// `to`, keeping a malformed declaration and an unreachable arena entry. A quoted `'from'` stays
+/// a legal name.
 fn reference_list(input: Input<'_>) -> IResult<Input<'_>, Vec<QualifiedReferenceId>> {
     separated_list1(
         preceded(ws_and_notes, tag(&b","[..])),
-        preceded(ws_and_notes, qualified_reference),
+        preceded(ws_and_notes, qualified_reference_without_reserved_names),
     )
     .parse(input)
 }
@@ -110,8 +117,15 @@ mod tests {
     use crate::parser::span::ParseContext;
 
     fn parsed(text: &str) -> (Dependency, SourceStorage, QualifiedReferenceArena) {
+        parsed_in(crate::ast::NameLanguage::Sysml, text)
+    }
+
+    fn parsed_in(
+        language: crate::ast::NameLanguage,
+        text: &str,
+    ) -> (Dependency, SourceStorage, QualifiedReferenceArena) {
         let source = SourceStorage::new(text.to_owned());
-        let context = ParseContext::new();
+        let context = ParseContext::with_name_language(language);
         let (rest, node) =
             dependency(context.input(source.as_str().as_bytes())).expect("dependency should parse");
         assert!(rest.fragment().is_empty(), "rest: {:?}", rest.fragment());
@@ -144,11 +158,14 @@ mod tests {
         );
     }
 
-    /// Spec42 Gap 37: a braced `RelationshipBody` owns feature members alongside the annotation
-    /// subset (`dependency z to x, y { feature e; }`, kerml `dependencies` fixture).
+    /// Spec42 Gap 37: in KerML, a braced `RelationshipBody` owns feature members alongside the
+    /// annotation subset (`dependency z to x, y { feature e; }`, kerml `dependencies` fixture).
     #[test]
     fn dependency_body_owns_feature_members() {
-        let (dependency, source, _arena) = parsed("dependency z to x, y { feature e; }");
+        let (dependency, source, _arena) = parsed_in(
+            crate::ast::NameLanguage::Kerml,
+            "dependency z to x, y { feature e; }",
+        );
         let elements = dependency.body.braced_elements().expect("braced body");
         assert_eq!(elements.len(), 1);
         let crate::ast::RelationshipBodyElement::KermlFeature(feature) = &elements[0].value else {

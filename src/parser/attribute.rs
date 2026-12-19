@@ -24,6 +24,7 @@ use nom::IResult;
 use nom::Parser;
 
 const ATTRIBUTE_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"doc",
     b"metadata",
     b"attribute",
@@ -38,6 +39,9 @@ const ATTRIBUTE_BODY_STARTERS: &[&[u8]] = &[
     b"item",
     b"assert",
     b"constraint",
+    b"requirement",
+    b"concern",
+    b"satisfy",
     b"private",
     b"derived",
     b"abstract",
@@ -93,6 +97,7 @@ const ATTRIBUTE_BODY_STARTERS: &[&[u8]] = &[
 ];
 
 const METADATA_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"doc",
     b"attribute",
     b"ref",
@@ -316,6 +321,10 @@ pub(crate) fn attribute_body_element(
             crate::parser::body::attribute_annotating_member,
             AttributeBodyElement::Annotating,
         ),
+        map(
+            crate::parser::dependency::dependency,
+            AttributeBodyElement::Dependency,
+        ),
         map(attribute_def, AttributeBodyElement::AttributeDef),
         map(attribute_usage, AttributeBodyElement::AttributeUsage),
         map(
@@ -377,6 +386,19 @@ pub(crate) fn attribute_body_element(
             }),
             map(crate::parser::constraint::constraint_usage, |n| {
                 AttributeBodyElement::ConstraintUsage(Box::new(n))
+            }),
+            // `requirement`, `concern` and `satisfy` members: `DefinitionBody` admits them
+            // whatever the definition kind, so `item def` and `occurrence def` own them too.
+            map(
+                crate::parser::requirement::requirement_usage,
+                AttributeBodyElement::RequirementUsage,
+            ),
+            map(
+                crate::parser::requirement::concern_usage,
+                AttributeBodyElement::ConcernUsage,
+            ),
+            map(crate::parser::requirement::satisfy, |n| {
+                AttributeBodyElement::Satisfy(Box::new(n))
             }),
         )),
         map(
@@ -1244,6 +1266,10 @@ fn metadata_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<AttributeB
         map(
             crate::parser::body::annotating_member,
             AttributeBodyElement::Annotating,
+        ),
+        map(
+            crate::parser::dependency::dependency,
+            AttributeBodyElement::Dependency,
         ),
         map(attribute_def, AttributeBodyElement::AttributeDef),
         map(attribute_usage, AttributeBodyElement::AttributeUsage),

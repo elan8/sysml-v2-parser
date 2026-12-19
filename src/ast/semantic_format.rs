@@ -582,7 +582,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.writer.write_char(' ')?;
             self.write_optional_subsetting("intersects", declaration.intersects.as_ref())?;
             self.writer.write_char(')')?;
-            self.writer.write_str(") (terminator ")?;
+            self.writer.write_str(" (terminator ")?;
             match &parameter.value.terminator {
                 crate::ast::CollectionOperatorParameterTerminator::Semicolon { span } => {
                     self.writer.write_str("(semicolon ")?;
@@ -1267,6 +1267,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_extended_usage(&member.value)?;
                         }
+                        UseCaseDefBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
+                        }
                         UseCaseDefBodyElement::Error(error) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_malformed(&error.value, &element.span)?;
@@ -1332,9 +1336,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         }
                         UseCaseDefBodyElement::ThenIncludeUseCase(include) => {
                             self.write_item_prefix(&mut first)?;
-                            self.writer.write_str("(then-include (target ")?;
-                            self.write_include_use_case_target(&include.value.include.value)?;
-                            self.writer.write_str("))")?;
+                            self.write_include_use_case(
+                                "then-include",
+                                &include.value.include.value,
+                            )?;
                         }
                         UseCaseDefBodyElement::ThenUseCaseUsage(_usage) => {
                             self.write_marker(&mut first, "then-use-case")?;
@@ -1353,9 +1358,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         }
                         UseCaseDefBodyElement::IncludeUseCase(include) => {
                             self.write_item_prefix(&mut first)?;
-                            self.writer.write_str("(include (target ")?;
-                            self.write_include_use_case_target(&include.value)?;
-                            self.writer.write_str("))")?;
+                            self.write_include_use_case("include", &include.value)?;
                         }
                         UseCaseDefBodyElement::Ref(declaration) => {
                             self.write_item_prefix(&mut first)?;
@@ -1374,8 +1377,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_use_case_body(&reference.value.body.value)?;
                             self.writer.write_char(')')?;
                         }
-                        UseCaseDefBodyElement::AssertConstraint(_constraint) => {
-                            self.write_marker(&mut first, "assert-constraint")?;
+                        UseCaseDefBodyElement::AssertConstraint(constraint) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_assert_constraint(&constraint.value)?;
                         }
                         UseCaseDefBodyElement::ReturnRef(return_ref) => {
                             self.write_item_prefix(&mut first)?;
@@ -1491,6 +1495,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 let mut first = self.open_brace_body(Some(close))?;
                 for element in elements {
                     match &element.value {
+                        StateDefBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
+                        }
                         StateDefBodyElement::VariantUsage(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_variant_usage(&member.value)?;
@@ -1584,8 +1592,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         StateDefBodyElement::SuccessionUsage(_usage) => {
                             self.write_marker(&mut first, "succession-usage")?;
                         }
-                        StateDefBodyElement::AssertConstraint(_member) => {
-                            self.write_marker(&mut first, "assert-constraint")?;
+                        StateDefBodyElement::AssertConstraint(constraint) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_assert_constraint(&constraint.value)?;
                         }
                         StateDefBodyElement::PartUsage(usage) => {
                             self.write_part_usage_member(&mut first, &usage.value)?;
@@ -1985,17 +1994,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         }
                         PartDefBodyElement::ExhibitState(exhibit) => {
                             self.write_item_prefix(&mut first)?;
-                            self.writer.write_str("(exhibit (declaration ")?;
-                            self.write_optional_name(exhibit.value.name)?;
-                            self.writer.write_str(") (short-name ")?;
-                            self.write_optional_name(exhibit.value.short_name)?;
-                            self.writer.write_str(") (state ")?;
-                            if let Some(reference) = exhibit.value.state_reference {
-                                self.write_reference(reference)?;
-                            } else {
-                                self.writer.write_str("none")?;
-                            }
-                            self.writer.write_str("))")?;
+                            self.write_exhibit_state(&exhibit.value)?;
                         }
                         PartDefBodyElement::CalcUsage(_usage) => {
                             self.write_marker(&mut first, "calc-usage")?;
@@ -2030,8 +2029,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_enumeration_usage(&usage.value)?;
                         }
-                        PartDefBodyElement::AssertConstraint(_constraint) => {
-                            self.write_marker(&mut first, "assert-constraint")?;
+                        PartDefBodyElement::AssertConstraint(constraint) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_assert_constraint(&constraint.value)?;
                         }
                         PartDefBodyElement::Satisfy(usage) => {
                             self.write_item_prefix(&mut first)?;
@@ -2186,7 +2186,18 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
     }
 
     fn write_dependency(&mut self, dependency: &super::Dependency) -> io::Result<()> {
-        self.writer.write_str("(dependency (clients")?;
+        self.writer.write_str("(dependency (identification ")?;
+        match &dependency.identification {
+            Some(identification) => {
+                self.writer.write_str("(short-name ")?;
+                self.write_optional_name(identification.short_name)?;
+                self.writer.write_str(") (name ")?;
+                self.write_optional_name(identification.name)?;
+                self.writer.write_char(')')?;
+            }
+            None => self.writer.write_str("none")?,
+        }
+        self.writer.write_str(") (clients")?;
         for reference in &dependency.clients {
             self.writer.write_char(' ')?;
             self.write_reference(*reference)?;
@@ -2296,7 +2307,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             self.write_single_target_subsettings("crosses", &declaration.crosses)?;
             self.writer.write_char(' ')?;
             self.write_optional_subsetting("intersects", declaration.intersects.as_ref())?;
-            self.writer.write_str("))")?;
+            self.writer.write_char(')')?;
         } else {
             self.writer.write_str("none")?;
         }
@@ -2317,15 +2328,11 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
 
     fn write_control_node_declaration(
         &mut self,
-        declaration: &super::ControlNodeDeclaration,
+        declaration: Option<&Node<super::UsageDeclaration>>,
     ) -> io::Result<()> {
         match declaration {
-            super::ControlNodeDeclaration::Anonymous => self.writer.write_str("anonymous"),
-            super::ControlNodeDeclaration::Named(name) => {
-                self.writer.write_str("(named ")?;
-                self.write_expression(name)?;
-                self.writer.write_char(')')
-            }
+            None => self.writer.write_str("none"),
+            Some(declaration) => self.write_usage_declaration(&declaration.value),
         }
     }
 
@@ -2334,7 +2341,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         keyword: &str,
         membership: &super::Membership,
         prefix: &super::ControlNodePrefix,
-        declaration: &super::ControlNodeDeclaration,
+        declaration: Option<&Node<super::UsageDeclaration>>,
         body: &FirstMergeBody,
     ) -> io::Result<()> {
         self.writer.write_char('(')?;
@@ -2365,7 +2372,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                     "merge",
                     &merge.value.membership,
                     &merge.value.prefix,
-                    &merge.value.declaration,
+                    merge.value.declaration.as_ref(),
                     &merge.value.body,
                 )?;
                 self.writer.write_char(')')
@@ -2376,7 +2383,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                     "fork",
                     &fork.value.membership,
                     &fork.value.prefix,
-                    &fork.value.declaration,
+                    fork.value.declaration.as_ref(),
                     &fork.value.body,
                 )?;
                 self.writer.write_char(')')
@@ -2387,7 +2394,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                     "decide",
                     &decision.value.membership,
                     &decision.value.prefix,
-                    &decision.value.declaration,
+                    decision.value.declaration.as_ref(),
                     &decision.value.body,
                 )?;
                 self.writer.write_char(')')
@@ -2398,7 +2405,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                     "join",
                     &join.value.membership,
                     &join.value.prefix,
-                    &join.value.declaration,
+                    join.value.declaration.as_ref(),
                     &join.value.body,
                 )?;
                 self.writer.write_char(')')
@@ -3143,6 +3150,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 let mut first = self.open_brace_body(Some(close))?;
                 for element in elements {
                     match &element.value {
+                        super::ConstraintDefBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
+                        }
                         super::ConstraintDefBodyElement::Error(error) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_malformed(&error.value, &element.span)?;
@@ -3361,6 +3372,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         let mut first = self.open_brace_body(close)?;
         for element in elements {
             match &element.value {
+                super::CalcDefBodyElement::Dependency(dependency) => {
+                    self.write_item_prefix(&mut first)?;
+                    self.write_dependency(&dependency.value)?;
+                }
                 super::CalcDefBodyElement::Error(error) => {
                     self.write_item_prefix(&mut first)?;
                     self.write_malformed(&error.value, &element.span)?;
@@ -3424,8 +3439,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                     self.write_item_prefix(&mut first)?;
                     self.write_attribute_usage(&usage.value)?;
                 }
-                super::CalcDefBodyElement::AssertConstraint(_member) => {
-                    self.write_marker(&mut first, "assert-constraint")?;
+                super::CalcDefBodyElement::AssertConstraint(constraint) => {
+                    self.write_item_prefix(&mut first)?;
+                    self.write_assert_constraint(&constraint.value)?;
                 }
                 super::CalcDefBodyElement::KermlClassifier(declaration) => {
                     self.write_item_prefix(&mut first)?;
@@ -3594,28 +3610,28 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 "merge",
                 &merge.value.membership,
                 &merge.value.prefix,
-                &merge.value.declaration,
+                merge.value.declaration.as_ref(),
                 &merge.value.body,
             ),
             ActionDefBodyElement::DecisionStmt(decision) => self.write_control_node(
                 "decide",
                 &decision.value.membership,
                 &decision.value.prefix,
-                &decision.value.declaration,
+                decision.value.declaration.as_ref(),
                 &decision.value.body,
             ),
             ActionDefBodyElement::JoinStmt(join) => self.write_control_node(
                 "join",
                 &join.value.membership,
                 &join.value.prefix,
-                &join.value.declaration,
+                join.value.declaration.as_ref(),
                 &join.value.body,
             ),
             ActionDefBodyElement::ForkStmt(fork) => self.write_control_node(
                 "fork",
                 &fork.value.membership,
                 &fork.value.prefix,
-                &fork.value.declaration,
+                fork.value.declaration.as_ref(),
                 &fork.value.body,
             ),
             ActionDefBodyElement::TerminateStmt(terminate) => {
@@ -3644,8 +3660,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             ActionDefBodyElement::ViewUsage(view) => self.write_view_usage(&view.value),
             ActionDefBodyElement::PartUsage(part) => self.write_part_usage(&part.value),
             ActionDefBodyElement::ItemUsage(item) => self.write_item_usage(&item.value),
-            ActionDefBodyElement::AssertConstraint(_constraint) => {
-                self.writer.write_str("(assert-constraint)")
+            ActionDefBodyElement::AssertConstraint(constraint) => {
+                self.write_assert_constraint(&constraint.value)
             }
             ActionDefBodyElement::ConstraintUsage(constraint) => {
                 self.write_constraint_usage(&constraint.value)
@@ -3728,7 +3744,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.write_single_target_subsettings("crosses", &d.crosses)?;
                 self.writer.write_char(' ')?;
                 self.write_optional_subsetting("intersects", d.intersects.as_ref())?;
-                self.writer.write_str(") (value ")?;
+                self.writer.write_str(" (value ")?;
                 if let Some(value) = value {
                     self.write_feature_value(&value.value)?;
                 } else {
@@ -3995,6 +4011,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 let mut first = self.open_brace_body(Some(close))?;
                 for element in elements {
                     match &element.value {
+                        InterfaceDefBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
+                        }
                         InterfaceDefBodyElement::Annotating(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_annotating_member(member)?;
@@ -4077,6 +4097,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 let mut first = self.open_brace_body(Some(close))?;
                 for element in elements {
                     match &element.value {
+                        ConnectionDefBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
+                        }
                         ConnectionDefBodyElement::EndDecl(end) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_end(&end.value)?;
@@ -4134,8 +4158,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         ConnectionDefBodyElement::PortUsage(usage) => {
                             self.write_port_usage_member(&mut first, &usage.value)?;
                         }
-                        ConnectionDefBodyElement::AssertConstraint(_constraint) => {
-                            self.write_marker(&mut first, "assert-constraint")?;
+                        ConnectionDefBodyElement::AssertConstraint(constraint) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_assert_constraint(&constraint.value)?;
                         }
                         ConnectionDefBodyElement::OccurrenceUsage(usage) => {
                             self.write_item_prefix(&mut first)?;
@@ -4444,238 +4469,249 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             } => {
                 let mut first = self.open_brace_body(Some(close))?;
                 for element in elements {
-                    match &element.value {
-                        super::ActionUsageBodyElement::PartDef(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_part_definition(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::ItemDef(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_item_definition(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::ViewDef(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_view_definition(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::RenderingDef(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_rendering_definition(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::ViewpointDef(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_viewpoint_definition(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::CaseUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_case_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::AnalysisCaseUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_analysis_case_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::VerificationCaseUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_verification_case_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::UseCaseUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_use_case_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::ExtendedDefinition(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_extended_definition(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::ExtendedUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_extended_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::Error(error) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_malformed(&error.value, &element.span)?;
-                        }
-                        super::ActionUsageBodyElement::Import(import) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_import(&import.value)?;
-                        }
-                        super::ActionUsageBodyElement::Package(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_package(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::LibraryPackage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_library_package(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::Annotating(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_annotating_member(member)?;
-                        }
-                        super::ActionUsageBodyElement::MetadataKeywordUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_metadata_keyword_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::MetadataUsage(usage) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_metadata_usage(&usage.value)?;
-                        }
-                        super::ActionUsageBodyElement::ViewUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_view_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::PartUsage(member) => {
-                            self.write_part_usage_member(&mut first, &member.value)?;
-                        }
-                        super::ActionUsageBodyElement::ItemUsage(usage) => {
-                            self.write_item_usage_member(&mut first, &usage.value)?;
-                        }
-                        super::ActionUsageBodyElement::OccurrenceUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_occurrence(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::AttributeUsage(usage) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_attribute_usage(&usage.value)?;
-                        }
-                        super::ActionUsageBodyElement::ActionUsage(usage) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_action_usage(&usage.value)?;
-                        }
-                        super::ActionUsageBodyElement::RefDecl(declaration) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_ref_declaration(&declaration.value)?;
-                        }
-                        super::ActionUsageBodyElement::ForLoop(for_loop) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_for_loop(&for_loop.value)?;
-                        }
-                        super::ActionUsageBodyElement::Dependency(_member) => {
-                            self.write_marker(&mut first, "dependency")?;
-                        }
-                        super::ActionUsageBodyElement::InOutDecl(_member) => {
-                            self.write_marker(&mut first, "in-out-declaration")?;
-                        }
-                        super::ActionUsageBodyElement::Bind(_member) => {
-                            self.write_marker(&mut first, "bind")?;
-                        }
-                        super::ActionUsageBodyElement::FlowUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_flow_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::GuardedSuccession(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_guarded_succession(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::FirstStmt(_member) => {
-                            self.write_marker(&mut first, "first")?;
-                        }
-                        super::ActionUsageBodyElement::MergeStmt(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_control_node(
-                                "merge",
-                                &member.value.membership,
-                                &member.value.prefix,
-                                &member.value.declaration,
-                                &member.value.body,
-                            )?;
-                        }
-                        super::ActionUsageBodyElement::DecisionStmt(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_control_node(
-                                "decide",
-                                &member.value.membership,
-                                &member.value.prefix,
-                                &member.value.declaration,
-                                &member.value.body,
-                            )?;
-                        }
-                        super::ActionUsageBodyElement::JoinStmt(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_control_node(
-                                "join",
-                                &member.value.membership,
-                                &member.value.prefix,
-                                &member.value.declaration,
-                                &member.value.body,
-                            )?;
-                        }
-                        super::ActionUsageBodyElement::ForkStmt(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_control_node(
-                                "fork",
-                                &member.value.membership,
-                                &member.value.prefix,
-                                &member.value.declaration,
-                                &member.value.body,
-                            )?;
-                        }
-                        super::ActionUsageBodyElement::TerminateStmt(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_terminate_statement(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::WhileStmt(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_loop_node(
-                                "while-loop",
-                                &member.value.prefix,
-                                Some(&member.value.condition),
-                                &member.value.body,
-                                member.value.until.as_ref(),
-                            )?;
-                        }
-                        super::ActionUsageBodyElement::LoopStmt(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_loop_node(
-                                "loop",
-                                &member.value.prefix,
-                                None,
-                                &member.value.body,
-                                member.value.until.as_ref(),
-                            )?;
-                        }
-                        super::ActionUsageBodyElement::IfStmt(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_if_stmt(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::Transition(transition) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_transition(&transition.value)?;
-                        }
-                        super::ActionUsageBodyElement::StateUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_state_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::Perform(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_perform(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::AssertConstraint(_member) => {
-                            self.write_marker(&mut first, "assert-constraint")?;
-                        }
-                        super::ActionUsageBodyElement::Assign(_member) => {
-                            self.write_marker(&mut first, "assign")?;
-                        }
-                        super::ActionUsageBodyElement::ThenAction(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_then_action(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::CalcUsage(_member) => {
-                            self.write_marker(&mut first, "calc-usage")?;
-                        }
-                        super::ActionUsageBodyElement::ActionDef(_member) => {
-                            self.write_marker(&mut first, "action-def")?;
-                        }
-                        super::ActionUsageBodyElement::DefaultReferenceUsage(member) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_default_reference_usage(&member.value)?;
-                        }
-                        super::ActionUsageBodyElement::VariantUsage(usage) => {
-                            self.write_item_prefix(&mut first)?;
-                            self.write_variant_usage(&usage.value)?;
-                        }
-                    }
+                    self.write_action_usage_body_element(&mut first, element)?;
                 }
                 self.writer.write_char(')')
             }
         }
+    }
+
+    fn write_action_usage_body_element(
+        &mut self,
+        first: &mut bool,
+        element: &Node<super::ActionUsageBodyElement>,
+    ) -> io::Result<()> {
+        match &element.value {
+            super::ActionUsageBodyElement::PartDef(member) => {
+                self.write_item_prefix(first)?;
+                self.write_part_definition(&member.value)?;
+            }
+            super::ActionUsageBodyElement::ItemDef(member) => {
+                self.write_item_prefix(first)?;
+                self.write_item_definition(&member.value)?;
+            }
+            super::ActionUsageBodyElement::ViewDef(member) => {
+                self.write_item_prefix(first)?;
+                self.write_view_definition(&member.value)?;
+            }
+            super::ActionUsageBodyElement::RenderingDef(member) => {
+                self.write_item_prefix(first)?;
+                self.write_rendering_definition(&member.value)?;
+            }
+            super::ActionUsageBodyElement::ViewpointDef(member) => {
+                self.write_item_prefix(first)?;
+                self.write_viewpoint_definition(&member.value)?;
+            }
+            super::ActionUsageBodyElement::CaseUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_case_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::AnalysisCaseUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_analysis_case_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::VerificationCaseUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_verification_case_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::UseCaseUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_use_case_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::ExtendedDefinition(member) => {
+                self.write_item_prefix(first)?;
+                self.write_extended_definition(&member.value)?;
+            }
+            super::ActionUsageBodyElement::ExtendedUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_extended_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::Error(error) => {
+                self.write_item_prefix(first)?;
+                self.write_malformed(&error.value, &element.span)?;
+            }
+            super::ActionUsageBodyElement::Import(import) => {
+                self.write_item_prefix(first)?;
+                self.write_import(&import.value)?;
+            }
+            super::ActionUsageBodyElement::Package(member) => {
+                self.write_item_prefix(first)?;
+                self.write_package(&member.value)?;
+            }
+            super::ActionUsageBodyElement::LibraryPackage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_library_package(&member.value)?;
+            }
+            super::ActionUsageBodyElement::Annotating(member) => {
+                self.write_item_prefix(first)?;
+                self.write_annotating_member(member)?;
+            }
+            super::ActionUsageBodyElement::MetadataKeywordUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_metadata_keyword_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::MetadataUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_metadata_usage(&usage.value)?;
+            }
+            super::ActionUsageBodyElement::ViewUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_view_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::PartUsage(member) => {
+                self.write_part_usage_member(first, &member.value)?;
+            }
+            super::ActionUsageBodyElement::ItemUsage(usage) => {
+                self.write_item_usage_member(first, &usage.value)?;
+            }
+            super::ActionUsageBodyElement::OccurrenceUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_occurrence(&member.value)?;
+            }
+            super::ActionUsageBodyElement::AttributeUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_attribute_usage(&usage.value)?;
+            }
+            super::ActionUsageBodyElement::ActionUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_action_usage(&usage.value)?;
+            }
+            super::ActionUsageBodyElement::RefDecl(declaration) => {
+                self.write_item_prefix(first)?;
+                self.write_ref_declaration(&declaration.value)?;
+            }
+            super::ActionUsageBodyElement::ForLoop(for_loop) => {
+                self.write_item_prefix(first)?;
+                self.write_for_loop(&for_loop.value)?;
+            }
+            super::ActionUsageBodyElement::Dependency(member) => {
+                self.write_item_prefix(first)?;
+                self.write_dependency(&member.value)?;
+            }
+            super::ActionUsageBodyElement::InOutDecl(_member) => {
+                self.write_marker(first, "in-out-declaration")?;
+            }
+            super::ActionUsageBodyElement::Bind(_member) => {
+                self.write_marker(first, "bind")?;
+            }
+            super::ActionUsageBodyElement::FlowUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_flow_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::GuardedSuccession(member) => {
+                self.write_item_prefix(first)?;
+                self.write_guarded_succession(&member.value)?;
+            }
+            super::ActionUsageBodyElement::FirstStmt(_member) => {
+                self.write_marker(first, "first")?;
+            }
+            super::ActionUsageBodyElement::MergeStmt(member) => {
+                self.write_item_prefix(first)?;
+                self.write_control_node(
+                    "merge",
+                    &member.value.membership,
+                    &member.value.prefix,
+                    member.value.declaration.as_ref(),
+                    &member.value.body,
+                )?;
+            }
+            super::ActionUsageBodyElement::DecisionStmt(member) => {
+                self.write_item_prefix(first)?;
+                self.write_control_node(
+                    "decide",
+                    &member.value.membership,
+                    &member.value.prefix,
+                    member.value.declaration.as_ref(),
+                    &member.value.body,
+                )?;
+            }
+            super::ActionUsageBodyElement::JoinStmt(member) => {
+                self.write_item_prefix(first)?;
+                self.write_control_node(
+                    "join",
+                    &member.value.membership,
+                    &member.value.prefix,
+                    member.value.declaration.as_ref(),
+                    &member.value.body,
+                )?;
+            }
+            super::ActionUsageBodyElement::ForkStmt(member) => {
+                self.write_item_prefix(first)?;
+                self.write_control_node(
+                    "fork",
+                    &member.value.membership,
+                    &member.value.prefix,
+                    member.value.declaration.as_ref(),
+                    &member.value.body,
+                )?;
+            }
+            super::ActionUsageBodyElement::TerminateStmt(member) => {
+                self.write_item_prefix(first)?;
+                self.write_terminate_statement(&member.value)?;
+            }
+            super::ActionUsageBodyElement::WhileStmt(member) => {
+                self.write_item_prefix(first)?;
+                self.write_loop_node(
+                    "while-loop",
+                    &member.value.prefix,
+                    Some(&member.value.condition),
+                    &member.value.body,
+                    member.value.until.as_ref(),
+                )?;
+            }
+            super::ActionUsageBodyElement::LoopStmt(member) => {
+                self.write_item_prefix(first)?;
+                self.write_loop_node(
+                    "loop",
+                    &member.value.prefix,
+                    None,
+                    &member.value.body,
+                    member.value.until.as_ref(),
+                )?;
+            }
+            super::ActionUsageBodyElement::IfStmt(member) => {
+                self.write_item_prefix(first)?;
+                self.write_if_stmt(&member.value)?;
+            }
+            super::ActionUsageBodyElement::Transition(transition) => {
+                self.write_item_prefix(first)?;
+                self.write_transition(&transition.value)?;
+            }
+            super::ActionUsageBodyElement::StateUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_state_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::Perform(member) => {
+                self.write_item_prefix(first)?;
+                self.write_perform(&member.value)?;
+            }
+            super::ActionUsageBodyElement::AssertConstraint(constraint) => {
+                self.write_item_prefix(first)?;
+                self.write_assert_constraint(&constraint.value)?;
+            }
+            super::ActionUsageBodyElement::Assign(_member) => {
+                self.write_marker(first, "assign")?;
+            }
+            super::ActionUsageBodyElement::ThenAction(member) => {
+                self.write_item_prefix(first)?;
+                self.write_then_action(&member.value)?;
+            }
+            super::ActionUsageBodyElement::CalcUsage(_member) => {
+                self.write_marker(first, "calc-usage")?;
+            }
+            super::ActionUsageBodyElement::ActionDef(_member) => {
+                self.write_marker(first, "action-def")?;
+            }
+            super::ActionUsageBodyElement::DefaultReferenceUsage(member) => {
+                self.write_item_prefix(first)?;
+                self.write_default_reference_usage(&member.value)?;
+            }
+            super::ActionUsageBodyElement::VariantUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_variant_usage(&usage.value)?;
+            }
+        }
+        Ok(())
     }
 
     /// A `connect` statement and its body.
@@ -4713,6 +4749,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         super::PartUsageBodyElement::Error(error) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_malformed(&error.value, &element.span)?;
+                        }
+                        super::PartUsageBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
                         }
                         super::PartUsageBodyElement::Package(member) => {
                             self.write_item_prefix(&mut first)?;
@@ -4841,8 +4881,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_connection_usage(&member.value)?;
                         }
-                        super::PartUsageBodyElement::AssertConstraint(_member) => {
-                            self.write_marker(&mut first, "assert-constraint")?;
+                        super::PartUsageBodyElement::AssertConstraint(constraint) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_assert_constraint(&constraint.value)?;
                         }
                         super::PartUsageBodyElement::ConstraintDef(definition) => {
                             self.write_item_prefix(&mut first)?;
@@ -4887,8 +4928,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                         super::PartUsageBodyElement::AliasDef(_member) => {
                             self.write_marker(&mut first, "alias-def")?;
                         }
-                        super::PartUsageBodyElement::IncludeUseCase(_member) => {
-                            self.write_marker(&mut first, "include-use-case")?;
+                        super::PartUsageBodyElement::IncludeUseCase(include) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_include_use_case("include", &include.value)?;
                         }
                         super::PartUsageBodyElement::UseCaseUsage(_member) => {
                             self.write_marker(&mut first, "use-case-usage")?;
@@ -5091,6 +5133,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         element: &Node<super::AttributeBodyElement>,
     ) -> io::Result<()> {
         match &element.value {
+            super::AttributeBodyElement::Dependency(dependency) => {
+                self.write_item_prefix(first)?;
+                self.write_dependency(&dependency.value)?;
+            }
             super::AttributeBodyElement::ExtendedDefinition(member) => {
                 self.write_item_prefix(first)?;
                 self.write_extended_definition(&member.value)?;
@@ -5129,6 +5175,18 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.write_item_prefix(first)?;
                 self.write_occurrence(&member.value)?;
             }
+            super::AttributeBodyElement::RequirementUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_requirement_usage(&usage.value)?;
+            }
+            super::AttributeBodyElement::ConcernUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_concern_usage(&usage.value)?;
+            }
+            super::AttributeBodyElement::Satisfy(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_satisfy_requirement_usage(&usage.value)?;
+            }
             super::AttributeBodyElement::SuccessionUsage(member) => {
                 self.write_succession_usage(first, &member.value)?;
             }
@@ -5147,8 +5205,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             super::AttributeBodyElement::Connect(_member) => {
                 self.write_marker(first, "connect")?;
             }
-            super::AttributeBodyElement::AssertConstraint(_member) => {
-                self.write_marker(first, "assert-constraint")?;
+            super::AttributeBodyElement::AssertConstraint(constraint) => {
+                self.write_item_prefix(first)?;
+                self.write_assert_constraint(&constraint.value)?;
             }
             super::AttributeBodyElement::KermlFeature(member) => {
                 self.write_item_prefix(first)?;
@@ -6077,6 +6136,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 let mut first = self.open_brace_body(Some(close))?;
                 for element in elements {
                     match &element.value {
+                        super::InterfaceUsageBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
+                        }
                         super::InterfaceUsageBodyElement::ExtendedDefinition(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_extended_definition(&member.value)?;
@@ -6210,16 +6273,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             self.write_item_prefix(&mut first)?;
                             self.write_variant_usage(&usage.value)?;
                         }
-                        // The variant holds any action-body member; an action usage is
-                        // projected in full so its declaration and value are part of the AST.
                         PerformBodyElement::Action(action) => {
-                            if let super::ActionUsageBodyElement::ActionUsage(usage) = &action.value
-                            {
-                                self.write_item_prefix(&mut first)?;
-                                self.write_action_usage(&usage.value)?;
-                            } else {
-                                self.write_marker(&mut first, "action")?;
-                            }
+                            self.write_action_usage_body_element(&mut first, action)?;
                         }
                         PerformBodyElement::PartUsage(usage) => {
                             self.write_part_usage_member(&mut first, &usage.value)?;
@@ -6290,6 +6345,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         element: &Node<super::OccurrenceBodyElement>,
     ) -> io::Result<()> {
         match &element.value {
+            super::OccurrenceBodyElement::Dependency(dependency) => {
+                self.write_item_prefix(first)?;
+                self.write_dependency(&dependency.value)
+            }
             super::OccurrenceBodyElement::ExtendedDefinition(member) => {
                 self.write_item_prefix(first)?;
                 self.write_extended_definition(&member.value)
@@ -6336,6 +6395,14 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.write_item_prefix(first)?;
                 self.write_satisfy_requirement_usage(&usage.value)
             }
+            super::OccurrenceBodyElement::RequirementUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_requirement_usage(&usage.value)
+            }
+            super::OccurrenceBodyElement::ConcernUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_concern_usage(&usage.value)
+            }
             super::OccurrenceBodyElement::PortUsage(usage) => {
                 self.write_port_usage_member(first, &usage.value)
             }
@@ -6351,8 +6418,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.write_item_prefix(first)?;
                 self.write_end(&end.value)
             }
-            super::OccurrenceBodyElement::AssertConstraint(_) => {
-                self.write_marker(first, "assert-constraint")
+            super::OccurrenceBodyElement::AssertConstraint(constraint) => {
+                self.write_item_prefix(first)?;
+                self.write_assert_constraint(&constraint.value)
             }
             super::OccurrenceBodyElement::FlowUsage(usage) => {
                 self.write_item_prefix(first)?;
@@ -6748,6 +6816,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 for element in elements {
                     self.write_item_prefix(&mut first)?;
                     match &element.value {
+                        super::RenderingDefBodyElement::Dependency(dependency) => {
+                            self.write_dependency(&dependency.value)?
+                        }
                         super::RenderingDefBodyElement::Unsupported(node) => {
                             self.write_unsupported(&node.value, &element.span)?
                         }
@@ -7058,6 +7129,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 let mut first = self.open_brace_body(Some(close))?;
                 for element in elements {
                     match &element.value {
+                        super::RenderingUsageBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
+                        }
                         super::RenderingUsageBodyElement::ExtendedDefinition(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_extended_definition(&member.value)?;
@@ -7653,6 +7728,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 let mut first = self.open_brace_body(Some(close))?;
                 for element in elements {
                     match &element.value {
+                        super::PortBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
+                        }
                         super::PortBodyElement::ExtendedDefinition(member) => {
                             self.write_item_prefix(&mut first)?;
                             self.write_extended_definition(&member.value)?;
@@ -7728,6 +7807,10 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 let mut first = self.open_brace_body(Some(close))?;
                 for element in elements {
                     match &element.value {
+                        PortDefBodyElement::Dependency(dependency) => {
+                            self.write_item_prefix(&mut first)?;
+                            self.write_dependency(&dependency.value)?;
+                        }
                         PortDefBodyElement::InOutDecl(_declaration) => {
                             self.write_marker(&mut first, "in-out-declaration")?;
                         }
@@ -8175,8 +8258,9 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.write_item_prefix(first)?;
                 self.write_default_reference_usage(&usage.value)
             }
-            PackageBodyElement::AssertConstraint(_constraint) => {
-                self.write_marker(first, "assert-constraint")
+            PackageBodyElement::AssertConstraint(constraint) => {
+                self.write_item_prefix(first)?;
+                self.write_assert_constraint(&constraint.value)
             }
             PackageBodyElement::PerformUsage(perform) => {
                 self.write_item_prefix(first)?;
@@ -8195,9 +8279,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             }
             PackageBodyElement::IncludeUseCase(include) => {
                 self.write_item_prefix(first)?;
-                self.writer.write_str("(include (target ")?;
-                self.write_include_use_case_target(&include.value)?;
-                self.writer.write_str("))")
+                self.write_include_use_case("include", &include.value)
             }
         }
     }
@@ -8213,7 +8295,51 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         } else {
             self.writer.write_str("none")?;
         }
-        self.writer.write_str("))")
+        self.writer.write_str(") ")?;
+        self.write_state_body(&exhibit.body)?;
+        self.writer.write_char(')')
+    }
+
+    /// `IncludeUseCaseUsage`, including the `CaseBody` it owns.
+    fn write_include_use_case(
+        &mut self,
+        kind: &str,
+        include: &super::IncludeUseCase,
+    ) -> io::Result<()> {
+        write!(self.writer, "({kind} (target ")?;
+        self.write_include_use_case_target(include)?;
+        self.writer.write_str(") ")?;
+        self.write_use_case_body(&include.body)?;
+        self.writer.write_char(')')
+    }
+
+    /// `AssertConstraintUsage`, projected in every owning scope with the constraint body it owns.
+    fn write_assert_constraint(
+        &mut self,
+        assert: &super::AssertConstraintMember,
+    ) -> io::Result<()> {
+        write!(
+            self.writer,
+            "(assert-constraint (visibility {}) (negated {}) (target ",
+            visibility_name(assert.membership.visibility),
+            assert.is_negated
+        )?;
+        match assert.target {
+            Some(reference) => self.write_reference(reference)?,
+            None => self.writer.write_str("none")?,
+        }
+        self.writer.write_str(") (declaration ")?;
+        self.write_optional_name(assert.declaration_name)?;
+        self.writer.write_str(") (short-name ")?;
+        self.write_optional_name(assert.short_name)?;
+        self.writer.write_str(") (type ")?;
+        match assert.type_name {
+            Some(reference) => self.write_reference(reference)?,
+            None => self.writer.write_str("none")?,
+        }
+        self.writer.write_str(") ")?;
+        self.write_constraint_def_body(&assert.body)?;
+        self.writer.write_char(')')
     }
 
     fn write_package_body(&mut self, body: &PackageBody) -> io::Result<()> {
