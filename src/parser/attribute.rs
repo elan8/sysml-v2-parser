@@ -38,6 +38,9 @@ const ATTRIBUTE_BODY_STARTERS: &[&[u8]] = &[
     b"item",
     b"assert",
     b"constraint",
+    b"requirement",
+    b"concern",
+    b"satisfy",
     b"private",
     b"derived",
     b"abstract",
@@ -377,6 +380,19 @@ pub(crate) fn attribute_body_element(
             }),
             map(crate::parser::constraint::constraint_usage, |n| {
                 AttributeBodyElement::ConstraintUsage(Box::new(n))
+            }),
+            // `requirement`, `concern` and `satisfy` members: `DefinitionBody` admits them
+            // whatever the definition kind, so `item def` and `occurrence def` own them too.
+            map(
+                crate::parser::requirement::requirement_usage,
+                AttributeBodyElement::RequirementUsage,
+            ),
+            map(
+                crate::parser::requirement::concern_usage,
+                AttributeBodyElement::ConcernUsage,
+            ),
+            map(crate::parser::requirement::satisfy, |n| {
+                AttributeBodyElement::Satisfy(Box::new(n))
             }),
         )),
         map(

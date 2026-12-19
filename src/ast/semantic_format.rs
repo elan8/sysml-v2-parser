@@ -5110,6 +5110,18 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.write_item_prefix(first)?;
                 self.write_occurrence(&member.value)?;
             }
+            super::AttributeBodyElement::RequirementUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_requirement_usage(&usage.value)?;
+            }
+            super::AttributeBodyElement::ConcernUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_concern_usage(&usage.value)?;
+            }
+            super::AttributeBodyElement::Satisfy(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_satisfy_requirement_usage(&usage.value)?;
+            }
             super::AttributeBodyElement::SuccessionUsage(member) => {
                 self.write_succession_usage(first, &member.value)?;
             }
@@ -6316,6 +6328,14 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             super::OccurrenceBodyElement::Satisfy(usage) => {
                 self.write_item_prefix(first)?;
                 self.write_satisfy_requirement_usage(&usage.value)
+            }
+            super::OccurrenceBodyElement::RequirementUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_requirement_usage(&usage.value)
+            }
+            super::OccurrenceBodyElement::ConcernUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_concern_usage(&usage.value)
             }
             super::OccurrenceBodyElement::PortUsage(usage) => {
                 self.write_port_usage_member(first, &usage.value)
