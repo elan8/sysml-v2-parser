@@ -1,12 +1,13 @@
 # SysML v2 parser status and remaining limits
 
-Current for **v0.62.0**, AST schema **305**. Use [CONFORMANCE.md](CONFORMANCE.md) for the
+Current for the **unreleased** `2026-05` pin baseline, an AST schema above 305, see `PARSE_AST_VERSION` (v0.62.0 shipped the
+`2026-04` pin with AST schema 305). Use [CONFORMANCE.md](CONFORMANCE.md) for the
 precise claim layers and [the migration guide](MIGRATION_0_62.md) for consumer changes.
 
 ## Verified baseline
 
-The pinned target is the OMG `2026-04` release, identified by the release, production counts and
-grammar hash in [conformance-target](conformance-target). The BNF map classifies all 640 textual
+The pinned target is the OMG `2026-05` release, identified by the release, production counts and
+grammar hash in [conformance-target](conformance-target). The BNF map classifies all 641 textual
 productions as implemented. The strict library gates cover 21 Systems Library files and 94
 standard-library files, requiring zero unexpected diagnostics and unstructured nodes outside the
 two exact pinned library recovery controls described in [CONFORMANCE.md](CONFORMANCE.md). All 56 pinned
@@ -16,6 +17,74 @@ These are explicit corpus and coverage-map results. They do not establish accept
 legal program or semantic conformance. The [differential oracle](PARSER-ORACLE.md) adds evidence
 from an independent parser and an invalid-model corpus; its disagreements require grammar review.
 On the pinned release corpus the two parsers agree on all 403 files.
+
+## Known gaps at the 2026-05 pin
+
+The coverage map classifies every production as implemented, but the parser does not handle
+these forms correctly. Each entry says whether it rejects a legal form, accepts an illegal one,
+or accepts a legal one and loses or misrepresents part of it.
+
+Changed at this pin (the 2026-05 grammar introduced or redefined the production):
+
+- **Metaclassification test `@@`** (KerML `MetaclassificationExpression`,
+  `MetaclassificationTestOperator`): `x @@ M` reports a diagnostic. Tracked in
+  [#255](https://github.com/elan8/sysml-v2-parser/issues/255).
+- **Qualified or feature-chain target after `->`** (KerML `FunctionOperationExpression`,
+  `InstantiatedTypeMember`): `xs->Pkg::f()` and `xs->a.b()` parse **without a diagnostic** as
+  member access and format as `xs.Pkg::f::f()` and `xs.a.b()`, which is a different program. Do
+  not format documents that use these forms. A simple-name target such as `xs->f()` is
+  unaffected. The target production is defined only at 2026-05 (2026-04 referenced the undefined
+  `InvocationTypeMember`), but the misparse predates the pin: it is unchanged since 2026-04.
+- **Visibility on enumeration-body annotations** (SysML `AnnotatingMember`):
+  `enum def E { private doc /* x */ }` reports a recovered enumeration-body element.
+  Unprefixed annotations are unaffected.
+- **Filter package over a namespace import** (SysML `FilterPackage`, `FilterPackageImport`):
+  `private import Q::*[@M];` and `private import Q::*[@M][@N];` report a recovered package-body
+  element. `Q[@M]` and `Q::**[@M]` are unaffected.
+- **Reserved metadata segment diagnostic** (SysML `PrefixMetadataMember`, `QualifiedName`): an
+  unquoted reserved segment in a `#` metadata head, now including `new` (`#new`, `#Q::new`), is
+  rejected by strict parsing, but the editor parser reports it with the warning-level
+  `unsupported_annotation_syntax` code (category `unsupportedgrammarform`), which describes
+  invalid input as an unsupported legal form. The recovery classifier inspects only the first
+  character after the sigil, so the same misclassification predates the pin for every other
+  reserved segment (for example `#Q::part`). The quoted spellings `#'new'` and `#Q::'new'` are
+  valid.
+
+These limits predate the 2026-05 pin and are unchanged by it:
+
+- **Infix classification test `@`** (KerML `ClassificationExpression`,
+  `ClassificationTestOperator`): `x @ M` reports a diagnostic. Tracked in
+  [#256](https://github.com/elan8/sysml-v2-parser/issues/256).
+- **Reserved keywords as qualified-name segments on permissive reference paths** (KerML and SysML
+  `QualifiedName`): imports and typing targets accept unquoted reserved segments without a
+  diagnostic (`private import Q::part;`, `part p : Q::part;`). At this pin this also covers
+  SysML `new` (`private import Q::new;`), which became invalid there only now.
+- **`PayloadFeature` leading multiplicity** (KerML `PayloadFeature`, SysML `PayloadFeature`): the
+  `OwnedMultiplicity OwnedFeatureTyping` alternative is not implemented, so the legal
+  `flow f of [2] T from a.x to b.y;` is rejected in both languages. The illegal `of [2]` without
+  a typing is rejected for the same reason, not because the 2026-05 typing requirement is
+  enforced. The typing-first form `of T [2]` is accepted.
+- **Untyped actor in a requirement body** (SysML `ActorMember`): `actor a;` in a requirement
+  definition, requirement usage or framed concern reports a recovered requirement-body element.
+  A typed `actor a : T;` is accepted.
+- **Framed concern reference** (SysML `FramedConcernUsage`, first alternative): the target of
+  `frame f;` and `frame g { ... }` is recorded as a declared name, not as a reference. The same
+  form also accepts a value part (`frame g = true;`) that the alternative does not allow.
+- **Framed concern clause loss** (SysML `FramedConcernUsage`, `FeatureSpecializationPart`,
+  `ConstraintUsageDeclaration`): a framed concern keeps only its typing, multiplicity, subsetting,
+  redefinition and value part. The parser accepts, without a diagnostic, and then discards
+  multiplicity modifiers (`frame concern e : C[1] ordered;`), `references` and `crosses` clauses
+  (`frame concern e : C references x;`), and a value attached to a subsetting
+  (`frame concern e :> a = 1;`). Formatting such a frame writes a different program. **Do not
+  format documents whose framed concerns use these clauses.**
+- **Framed concern with an extension keyword** (SysML `FramedConcernUsage`, second alternative):
+  `frame #M c;` reports a recovered requirement-body element.
+
+Compatibility effect of the pin: SysML `new` is now a reserved keyword. An unquoted `new`
+declaration or short name reports `reserved_declaration_name`. A `#` metadata head with an
+unquoted `new` segment (`#new`, `#Q::new`) no longer forms a metadata prefix and is rejected by
+strict parsing; the editor diagnostic for it is currently misclassified (see above). The quoted
+spellings `'new'`, `#'new'` and `#Q::'new'` stay valid.
 
 ## What changed in v0.58.0
 

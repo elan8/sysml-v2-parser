@@ -3050,6 +3050,15 @@ macro_rules! ast_traversal {
                 AttributeBodyElement::OccurrenceUsage(field_0) => {
                     visitor.visit_occurrence_usage(&$($mutability)? **field_0);
                 }
+                AttributeBodyElement::RequirementUsage(field_0) => {
+                    visitor.visit_requirement_usage(field_0);
+                }
+                AttributeBodyElement::ConcernUsage(field_0) => {
+                    visitor.visit_concern_usage(field_0);
+                }
+                AttributeBodyElement::Satisfy(field_0) => {
+                    visitor.visit_satisfy_requirement_usage(&$($mutability)? **field_0);
+                }
                 AttributeBodyElement::SuccessionUsage(field_0) => {
                     visitor.visit_succession_usage(field_0);
                 }
@@ -4824,6 +4833,12 @@ macro_rules! ast_traversal {
                 OccurrenceBodyElement::Satisfy(field_0) => {
                     visitor.visit_satisfy_requirement_usage(&$($mutability)? **field_0);
                 }
+                OccurrenceBodyElement::RequirementUsage(field_0) => {
+                    visitor.visit_requirement_usage(field_0);
+                }
+                OccurrenceBodyElement::ConcernUsage(field_0) => {
+                    visitor.visit_concern_usage(field_0);
+                }
                 OccurrenceBodyElement::Allocate(field_0) => {
                     visitor.visit_allocate(field_0);
                 }
@@ -5998,9 +6013,8 @@ macro_rules! ast_traversal {
             let MergeStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
             visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
-            match declaration {
-                ControlNodeDeclaration::Anonymous => {}
-                ControlNodeDeclaration::Named(name) => visitor.visit_expression(name),
+            if let Some(declaration) = declaration {
+                visitor.visit_usage_declaration(declaration);
             }
             visitor.visit_first_merge_body(body);
             visitor.leave_node(&$($mutability)? node.span);
@@ -6012,9 +6026,8 @@ macro_rules! ast_traversal {
             let DecisionStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
             visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
-            match declaration {
-                ControlNodeDeclaration::Anonymous => {}
-                ControlNodeDeclaration::Named(name) => visitor.visit_expression(name),
+            if let Some(declaration) = declaration {
+                visitor.visit_usage_declaration(declaration);
             }
             visitor.visit_first_merge_body(body);
             visitor.leave_node(&$($mutability)? node.span);
@@ -6026,9 +6039,8 @@ macro_rules! ast_traversal {
             let JoinStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
             visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
-            match declaration {
-                ControlNodeDeclaration::Anonymous => {}
-                ControlNodeDeclaration::Named(name) => visitor.visit_expression(name),
+            if let Some(declaration) = declaration {
+                visitor.visit_usage_declaration(declaration);
             }
             visitor.visit_first_merge_body(body);
             visitor.leave_node(&$($mutability)? node.span);
@@ -6040,9 +6052,8 @@ macro_rules! ast_traversal {
             let ForkStmt { membership, prefix, declaration, body } = &$($mutability)? node.value;
             visitor.visit_membership(membership);
             visitor.visit_control_node_prefix(prefix);
-            match declaration {
-                ControlNodeDeclaration::Anonymous => {}
-                ControlNodeDeclaration::Named(name) => visitor.visit_expression(name),
+            if let Some(declaration) = declaration {
+                visitor.visit_usage_declaration(declaration);
             }
             visitor.visit_first_merge_body(body);
             visitor.leave_node(&$($mutability)? node.span);

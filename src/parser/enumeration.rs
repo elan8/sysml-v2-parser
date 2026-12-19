@@ -20,7 +20,7 @@ use nom::IResult;
 use nom::Parser;
 
 /// `EnumerationUsageMember = MemberPrefix EnumeratedValue`, where the pinned
-/// `EnumeratedValue = 'enum'? Usage` (SysML-textual-bnf.kebnf 528-535).
+/// `EnumeratedValue = 'enum'? Usage` (SysML-textual-bnf.kebnf 532-539).
 ///
 /// This deliberately does **not** accept Pilot's leading `UsageExtensionKeyword*`: the pinned
 /// grammar has no such slot, so `#Security enum value ...` remains a source-backed recovery node

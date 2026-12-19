@@ -16,7 +16,7 @@ Primary fidelity evidence for validation fixtures is **`tests/roundtrip_validati
 - Run: `cargo test --test roundtrip_validation -- --include-ignored` (with release tree available). The known-gap test prints a per-folder pass/gap inventory.
 - Diagnose remaining gaps: `$env:ROUNDTRIP_DIAG=1; cargo test --test roundtrip_validation roundtrip_known_gaps_must_still_fail -- --include-ignored --nocapture`
 
-### Inventory (pinned `2026-04`)
+### Inventory (pinned `2026-05`)
 
 | Folder | Pass | Known gap |
 | ------ | ---- | --------- |
