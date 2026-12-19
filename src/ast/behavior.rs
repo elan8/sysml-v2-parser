@@ -1163,6 +1163,8 @@ pub type StateDefBody = Body<StateDefBodyElement>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum StateDefBodyElement {
+    /// `Dependency`, a `DefinitionElement` reached through this body's `DefinitionMember`.
+    Dependency(Node<crate::ast::Dependency>),
     Package(Box<Node<crate::ast::Package>>),
     LibraryPackage(Box<Node<crate::ast::LibraryPackage>>),
     ExtendedDefinition(Box<Node<crate::ast::ExtendedDefinition>>),

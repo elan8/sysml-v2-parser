@@ -24,6 +24,7 @@ use nom::IResult;
 use nom::Parser;
 
 const ATTRIBUTE_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"doc",
     b"metadata",
     b"attribute",
@@ -96,6 +97,7 @@ const ATTRIBUTE_BODY_STARTERS: &[&[u8]] = &[
 ];
 
 const METADATA_BODY_STARTERS: &[&[u8]] = &[
+    b"dependency",
     b"doc",
     b"attribute",
     b"ref",
@@ -318,6 +320,10 @@ pub(crate) fn attribute_body_element(
         map(
             crate::parser::body::attribute_annotating_member,
             AttributeBodyElement::Annotating,
+        ),
+        map(
+            crate::parser::dependency::dependency,
+            AttributeBodyElement::Dependency,
         ),
         map(attribute_def, AttributeBodyElement::AttributeDef),
         map(attribute_usage, AttributeBodyElement::AttributeUsage),
@@ -1260,6 +1266,10 @@ fn metadata_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<AttributeB
         map(
             crate::parser::body::annotating_member,
             AttributeBodyElement::Annotating,
+        ),
+        map(
+            crate::parser::dependency::dependency,
+            AttributeBodyElement::Dependency,
         ),
         map(attribute_def, AttributeBodyElement::AttributeDef),
         map(attribute_usage, AttributeBodyElement::AttributeUsage),

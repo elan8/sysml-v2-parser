@@ -573,6 +573,10 @@ fn state_def_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<StateDefB
             StateDefBodyElement::Annotating,
         ),
         map(
+            crate::parser::dependency::dependency,
+            StateDefBodyElement::Dependency,
+        ),
+        map(
             metadata_keyword_usage,
             StateDefBodyElement::MetadataKeywordUsage,
         ),

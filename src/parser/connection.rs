@@ -93,6 +93,10 @@ fn connection_def_body_element(
             crate::parser::body::annotating_member,
             ConnectionDefBodyElement::Annotating,
         ),
+        map(
+            crate::parser::dependency::dependency,
+            ConnectionDefBodyElement::Dependency,
+        ),
         // Both `#` productions: the `ExtendedUsage` member spelling (which owns a `;`/`{}`
         // body) is tried before the `PrefixMetadataMember` spelling, which owns no body and
         // leaves the prefixed declaration for the next member iteration.

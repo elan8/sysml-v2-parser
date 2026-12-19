@@ -1081,6 +1081,9 @@ fn emit_state_def_body_element(
     el: &StateDefBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        StateDefBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         StateDefBodyElement::VariantUsage(member) => {
             super::structure::emit_variant_usage(w, path, &member.value)
         }
@@ -1896,6 +1899,9 @@ pub(crate) fn emit_occurrence_body_element(
     el: &crate::ast::OccurrenceBodyElement,
 ) -> Result<(), EmitError> {
     match el {
+        crate::ast::OccurrenceBodyElement::Dependency(dependency) => {
+            super::requirement::emit_dependency(w, path, &dependency.value)
+        }
         crate::ast::OccurrenceBodyElement::ExtendedDefinition(member) => {
             super::root::emit_extended_definition(w, path, &member.value)
         }

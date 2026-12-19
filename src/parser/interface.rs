@@ -77,6 +77,10 @@ fn interface_def_body_element(
             crate::parser::body::annotating_member,
             InterfaceDefBodyElement::Annotating,
         ),
+        map(
+            crate::parser::dependency::dependency,
+            InterfaceDefBodyElement::Dependency,
+        ),
         map(connect_stmt, InterfaceDefBodyElement::ConnectStmt),
         // Both `#` productions: the `ExtendedUsage` member spelling (which owns a `;`/`{}`
         // body) is tried before the `PrefixMetadataMember` spelling, which owns no body and

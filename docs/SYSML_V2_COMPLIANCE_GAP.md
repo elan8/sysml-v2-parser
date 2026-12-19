@@ -105,6 +105,14 @@ uses the selected SysML or KerML vocabulary.
 - **Reference/cross subsetting cardinality:** repeated `references` or `crosses` clauses are kept
   as separate relationships. The metamodel allows a feature at most one of each; the parser
   leaves that check to semantic validation.
+- **Dependency prefix metadata ownership:** in `#Tag dependency d from A to B;`, the grammar
+  (`Dependency = PrefixMetadataAnnotation* 'dependency' ...`) makes `#Tag` owned by the
+  dependency, but the parser keeps it as a sibling prefix metadata member before the `Dependency`
+  node, in every body that accepts it.
+- **Language selector after deserialization:** the SysML/KerML selector also gates grammar, for
+  example SysML relationship bodies reject the KerML-only `feature` member. Document validation
+  does not re-check those gates, so a serialized KerML `dependency A to B { feature e; }` whose
+  `name_language` is changed to `sysml` deserializes and emits syntax that SysML parsing rejects.
 - **Grammar combinations and field retention:** a coverage-map classification does not guarantee
   every nesting, prefix and specialization combination. New findings need source-based regression
   snapshots and fixes in the owning production.

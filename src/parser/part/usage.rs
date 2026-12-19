@@ -637,6 +637,10 @@ fn interface_usage_body_element(
 
     alt((
         interface_usage_ref_redef,
+        map(crate::parser::dependency::dependency, |dependency| {
+            let span = dependency.span;
+            Node::new(span, InterfaceUsageBodyElement::Dependency(dependency))
+        }),
         // An `end`-led kind-keyworded usage is that family's node with an `end` head; give it
         // first refusal ahead of the keyword-less `EndDecl`, as every other body does.
         map(
@@ -1724,6 +1728,10 @@ fn part_usage_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<PartUsag
             map(
                 crate::parser::enumeration::enum_def,
                 PartUsageBodyElement::EnumDef,
+            ),
+            map(
+                crate::parser::dependency::dependency,
+                PartUsageBodyElement::Dependency,
             ),
             // `metadata_usage` before `metadata_def` so bare `metadata Name { … }` does not misfire
             // (metadata_def is def_required-guarded, but keep def/usage pairing explicit).
