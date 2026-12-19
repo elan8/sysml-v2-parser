@@ -780,21 +780,6 @@ pub struct GuardedSuccession {
     pub body: DefinitionBody,
 }
 
-/// The optional declaration following a control-node keyword.
-///
-/// `UsageDeclaration` is syntactically present in the pinned SysML BNF but can be empty because
-/// its `Identification` slots are optional (BNF 42-44, 308-310); the Pilot grammar writes the
-/// same fact as `UsageDeclaration?` (SysML.xtext 1664-1685). Model the two authored states
-/// explicitly rather than encoding an absent declaration as an optional expression.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum ControlNodeDeclaration {
-    /// `merge;`, `decide;`, `join;`, or `fork;`.
-    Anonymous,
-    /// The currently supported named declaration surface, e.g. `merge continue;`.
-    Named(Node<Expression>),
-}
-
 /// Merge: `merge` declaration action-body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -803,7 +788,8 @@ pub struct MergeStmt {
     pub membership: crate::ast::Membership,
     /// `ControlNodePrefix`, authored before the node keyword.
     pub prefix: crate::ast::ControlNodePrefix,
-    pub declaration: ControlNodeDeclaration,
+    /// `UsageDeclaration` after the keyword (SysML BNF 308); `None` when nothing is authored.
+    pub declaration: Option<Node<UsageDeclaration>>,
     pub body: FirstMergeBody,
 }
 
@@ -815,7 +801,8 @@ pub struct DecisionStmt {
     pub membership: crate::ast::Membership,
     /// `ControlNodePrefix`, authored before the node keyword.
     pub prefix: crate::ast::ControlNodePrefix,
-    pub declaration: ControlNodeDeclaration,
+    /// `UsageDeclaration` after the keyword (SysML BNF 308); `None` when nothing is authored.
+    pub declaration: Option<Node<UsageDeclaration>>,
     pub body: FirstMergeBody,
 }
 
@@ -827,7 +814,8 @@ pub struct JoinStmt {
     pub membership: crate::ast::Membership,
     /// `ControlNodePrefix`, authored before the node keyword.
     pub prefix: crate::ast::ControlNodePrefix,
-    pub declaration: ControlNodeDeclaration,
+    /// `UsageDeclaration` after the keyword (SysML BNF 308); `None` when nothing is authored.
+    pub declaration: Option<Node<UsageDeclaration>>,
     pub body: FirstMergeBody,
 }
 
@@ -839,7 +827,8 @@ pub struct ForkStmt {
     pub membership: crate::ast::Membership,
     /// `ControlNodePrefix`, authored before the node keyword.
     pub prefix: crate::ast::ControlNodePrefix,
-    pub declaration: ControlNodeDeclaration,
+    /// `UsageDeclaration` after the keyword (SysML BNF 308); `None` when nothing is authored.
+    pub declaration: Option<Node<UsageDeclaration>>,
     pub body: FirstMergeBody,
 }
 

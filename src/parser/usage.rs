@@ -4,7 +4,7 @@ use crate::ast::{
     Expression, Multiplicity, Node, QualifiedReferenceId, SingleTargetSubsetting, Span,
     SubsettingKind, SubsettingRelationship, TypingKind, TypingRelationship, UsageDeclaration,
 };
-use crate::parser::expr::expression;
+use crate::parser::expr::{expression, multiplicity_bound_operand};
 use crate::parser::lex::{
     identification, qualified_reference, reference_path, starts_with_keyword, typed_by_operator,
     ws1, ws_and_notes,
@@ -28,6 +28,16 @@ fn usage_declaration_with_identification<'a>(
 ) -> IResult<Input<'a>, Node<UsageDeclaration>> {
     let identification_span = span_from_to(start, input);
     let (input, header) = crate::parser::definition_header::parse_feature_usage_header(input)?;
+    usage_declaration_from_header(start, input, identification, identification_span, header)
+}
+
+fn usage_declaration_from_header<'a>(
+    start: Input<'a>,
+    input: Input<'a>,
+    identification: crate::ast::Identification,
+    identification_span: Span,
+    header: UsageHeader,
+) -> IResult<Input<'a>, Node<UsageDeclaration>> {
     Ok((
         input,
         node_from_to(
@@ -66,6 +76,21 @@ pub(crate) fn usage_declaration_before<'a>(
     let start = input;
     let (input, identification) = crate::parser::lex::identification_before(input, follow)?;
     usage_declaration_with_identification(start, input, identification)
+}
+
+/// `UsageDeclaration` with the strict SysML `FeatureSpecializationPart` subset; see
+/// [`sysml_feature_specialization_part`]. For owners such as control nodes whose declaration is
+/// followed directly by `ActionBody`, with no `ValuePart` and no KerML-only clause. The optional
+/// long name stops before any unquoted reserved keyword; see
+/// [`crate::parser::lex::identification_before_unreserved`].
+pub(crate) fn sysml_usage_declaration(
+    input: Input<'_>,
+) -> IResult<Input<'_>, Node<UsageDeclaration>> {
+    let start = input;
+    let (input, identification) = crate::parser::lex::identification_before_unreserved(input)?;
+    let identification_span = span_from_to(start, input);
+    let (input, header) = sysml_feature_specialization_part(input)?;
+    usage_declaration_from_header(start, input, identification, identification_span, header)
 }
 
 /// Parse the `UsageDeclaration` form whose optional `Identification` is absent.
@@ -266,6 +291,39 @@ pub(crate) fn multiplicity_node(input: Input<'_>) -> IResult<Input<'_>, Node<Mul
     Ok((input, Node::new(span, Multiplicity { lower, upper, span })))
 }
 
+/// SysML `MultiplicityRange = '[' ( MultiplicityExpressionMember '..' )?
+/// MultiplicityExpressionMember ']'` (BNF 501-506), read token by token on the original input for
+/// [`sysml_feature_specialization_part`].
+///
+/// Each bound is one [`multiplicity_bound_operand`] token, and only trivia (whitespace and notes)
+/// may separate it from the `..` or `]` that follows, so `[1 2]` and `[1 + 2]` fail instead of
+/// keeping a prefix of the bracket content. A delimiter is recognized only after a whole token and
+/// its trivia, so a quoted name (`['a..b']`, `['a]b']`) or a note (`[1 // ..2` then a newline and
+/// `]`) cannot supply a `..` or `]`. [`multiplicity_node`] keeps its slice-based reading for the
+/// other owners.
+fn sysml_multiplicity_range(input: Input<'_>) -> IResult<Input<'_>, Node<Multiplicity>> {
+    crate::parser::span::reference_transaction(input, sysml_multiplicity_range_inner)
+}
+
+fn sysml_multiplicity_range_inner(input: Input<'_>) -> IResult<Input<'_>, Node<Multiplicity>> {
+    let start = input;
+    let (input, _) = ws_and_notes(input)?;
+    let (input, _) = tag(&b"["[..]).parse(input)?;
+    let (input, first) = multiplicity_bound_operand(input)?;
+    let (input, _) = ws_and_notes(input)?;
+    let (input, lower, upper) = if input.fragment().starts_with(b"..") {
+        let (input, _) = tag(&b".."[..]).parse(input)?;
+        let (input, upper) = multiplicity_bound_operand(input)?;
+        let (input, _) = ws_and_notes(input)?;
+        (input, Some(Box::new(first)), Box::new(upper))
+    } else {
+        (input, None, Box::new(first))
+    };
+    let (input, _) = tag(&b"]"[..]).parse(input)?;
+    let span = span_from_to(start, input);
+    Ok((input, Node::new(span, Multiplicity { lower, upper, span })))
+}
+
 /// `(span, is_conjugated, targets)` for a parsed `typings`/`optional_typings` clause -- see
 /// [`typings`] for what each field means.
 pub(crate) type TypingsResult = (
@@ -336,11 +394,7 @@ pub(crate) fn typings(input: Input<'_>) -> IResult<Input<'_>, TypingsResult> {
 pub(crate) fn optional_typings(input: Input<'_>) -> IResult<Input<'_>, Option<TypingsResult>> {
     let (peek, _) = ws_and_notes(input)?;
     let fragment = peek.fragment();
-    if (fragment.starts_with(b":")
-        && !fragment.starts_with(b":>")
-        && !fragment.starts_with(b"::>")
-        && !fragment.starts_with(b":>>")
-        && !fragment.starts_with(b":="))
+    if starts_with_typing_colon(fragment)
         || starts_with_keyword(fragment, b"defined")
         || starts_with_keyword(fragment, b"typed")
     {
@@ -348,6 +402,92 @@ pub(crate) fn optional_typings(input: Input<'_>) -> IResult<Input<'_>, Option<Ty
         return Ok((input, Some(typing)));
     }
     Ok((input, None))
+}
+
+/// A `:` that is the typing operator rather than the start of `:>`, `::>`, `:>>` or `:=`.
+fn starts_with_typing_colon(fragment: &[u8]) -> bool {
+    fragment.starts_with(b":")
+        && !fragment.starts_with(b":>")
+        && !fragment.starts_with(b"::>")
+        && !fragment.starts_with(b":>>")
+        && !fragment.starts_with(b":=")
+}
+
+/// SysML `Typings` (BNF 431-435) for the strict header: only the SysML `DEFINED_BY` spellings
+/// `:` and `defined by` (BNF 28) start a typing, so `typed` remains a name and KerML `typed by`
+/// is left unconsumed. `defined` and `by` are separate keyword tokens ([`sysml_defined_by`]), so
+/// trivia may separate them and `defined byT` is not a typing. Targets refuse an unquoted
+/// reserved keyword, like [`TargetSegments::Unreserved`], and are `::`-qualified names: a dotted
+/// `OwnedFeatureChain` target is not read. Strict once a typing starter is present.
+fn sysml_optional_typings(input: Input<'_>) -> IResult<Input<'_>, Option<TypingsResult>> {
+    use crate::ast::TypingSpelling;
+
+    let (peek, _) = ws_and_notes(input)?;
+    let fragment = peek.fragment();
+    if !starts_with_typing_colon(fragment) && !starts_with_keyword(fragment, b"defined") {
+        return Ok((input, None));
+    }
+    let before = input;
+    let (input, spelling) = preceded(
+        ws_and_notes,
+        nom::branch::alt((
+            nom::combinator::value(TypingSpelling::Operator, tag(&b":"[..])),
+            nom::combinator::value(TypingSpelling::DefinedBy, sysml_defined_by),
+        )),
+    )
+    .parse(input)?;
+    let (input, (first_conjugated, first)) =
+        preceded(ws_and_notes, sysml_typing_target).parse(input)?;
+    let (input, rest) = many0(preceded(
+        preceded(ws_and_notes, tag(&b","[..])),
+        preceded(
+            ws_and_notes,
+            crate::parser::lex::qualified_reference_without_reserved_names,
+        ),
+    ))
+    .parse(input)?;
+    let mut targets = vec![first];
+    targets.extend(rest);
+    Ok((
+        input,
+        Some((
+            span_from_to(before, input),
+            first_conjugated,
+            targets,
+            spelling,
+        )),
+    ))
+}
+
+/// One [`sysml_optional_typings`] target: an optional `~` and a `::`-qualified name with no
+/// unquoted reserved segment.
+fn sysml_typing_target(input: Input<'_>) -> IResult<Input<'_>, (bool, QualifiedReferenceId)> {
+    let (input, conjugated) = opt(tag(&b"~"[..])).parse(input)?;
+    let (input, target) = crate::parser::lex::qualified_reference_without_reserved_names(input)?;
+    Ok((input, (conjugated.is_some(), target)))
+}
+
+/// The keyword spelling of SysML `DEFINED_BY = ':' | 'defined' 'by'` (BNF 28): two tokens, each
+/// ending on a token boundary, with only trivia (whitespace and notes) between them. No gap is
+/// required after `by` when the target starts with a quote (`defined by'T'`), while `defined byT`
+/// is one name after `defined`, not the keyword `by`.
+fn sysml_defined_by(input: Input<'_>) -> IResult<Input<'_>, ()> {
+    let (input, _) = keyword_on_boundary(input, b"defined")?;
+    let (input, _) = ws_and_notes(input)?;
+    let (input, _) = keyword_on_boundary(input, b"by")?;
+    Ok((input, ()))
+}
+
+/// `keyword` when it is not the prefix of a longer name.
+fn keyword_on_boundary<'a>(input: Input<'a>, keyword: &'static [u8]) -> IResult<Input<'a>, ()> {
+    if !starts_with_keyword(input.fragment(), keyword) {
+        return Err(nom::Err::Error(nom::error::Error::new(
+            input,
+            nom::error::ErrorKind::Tag,
+        )));
+    }
+    let (input, _) = tag(keyword).parse(input)?;
+    Ok((input, ()))
 }
 
 pub(crate) fn typing_reference_fields_from_result(
@@ -379,8 +519,26 @@ pub(crate) fn conjugated_qualified_name(
 
 /// A single subsetting-family target: a `::`-qualified name optionally continued with
 /// `.`-separated feature-chain segments, e.g. `Vehicle::mass.value`.
-fn specialization_target(input: Input<'_>) -> IResult<Input<'_>, QualifiedReferenceId> {
-    reference_path(input)
+fn specialization_target(
+    input: Input<'_>,
+    segments: TargetSegments,
+) -> IResult<Input<'_>, QualifiedReferenceId> {
+    match segments {
+        TargetSegments::Any => reference_path(input),
+        TargetSegments::Unreserved => {
+            crate::parser::lex::reference_path_without_reserved_names(input)
+        }
+    }
+}
+
+/// Which unquoted segments a specialization or typing target admits.
+#[derive(Clone, Copy)]
+enum TargetSegments {
+    /// Any name, including an unquoted reserved keyword.
+    Any,
+    /// No unquoted reserved keyword (`'fork'` is still a name), so a dangling operator cannot take
+    /// the keyword of the member that follows it as its target.
+    Unreserved,
 }
 
 /// One or more comma-separated [`specialization_target`]s, e.g. the `Base, Other` in
@@ -388,10 +546,17 @@ fn specialization_target(input: Input<'_>) -> IResult<Input<'_>, QualifiedRefere
 pub(crate) fn specialization_targets(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Vec<QualifiedReferenceId>> {
-    let (input, first) = specialization_target(input)?;
+    specialization_targets_with(input, TargetSegments::Any)
+}
+
+fn specialization_targets_with(
+    input: Input<'_>,
+    segments: TargetSegments,
+) -> IResult<Input<'_>, Vec<QualifiedReferenceId>> {
+    let (input, first) = specialization_target(input, segments)?;
     let (input, rest) = many0(preceded(
         preceded(ws_and_notes, tag(&b","[..])),
-        preceded(ws_and_notes, specialization_target),
+        preceded(ws_and_notes, |input| specialization_target(input, segments)),
     ))
     .parse(input)?;
     let mut targets = vec![first];
@@ -544,14 +709,15 @@ pub(crate) fn subsetting_relationship_node(
 pub(crate) fn subsetting(
     input: Input<'_>,
 ) -> IResult<Input<'_>, (Node<SubsettingRelationship>, Option<Node<Expression>>)> {
-    subsetting_clause(input, true)
+    subsetting_clause(input, true, TargetSegments::Any)
 }
 
 /// [`subsetting`] for a declaration whose `ValuePart` the caller parses itself.
 pub(crate) fn subsetting_before_value(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<SubsettingRelationship>> {
-    subsetting_clause(input, false).map(|(input, (relationship, _))| (input, relationship))
+    subsetting_clause(input, false, TargetSegments::Any)
+        .map(|(input, (relationship, _))| (input, relationship))
 }
 
 /// `takes_value: false` leaves a trailing `= expr` for a caller that owns the declaration's
@@ -559,11 +725,15 @@ pub(crate) fn subsetting_before_value(
 fn subsetting_clause(
     input: Input<'_>,
     takes_value: bool,
+    segments: TargetSegments,
 ) -> IResult<Input<'_>, (Node<SubsettingRelationship>, Option<Node<Expression>>)> {
     let before = input;
     let (input, spelling) =
         preceded(ws_and_notes, crate::parser::lex::spelled_subset_operator).parse(input)?;
-    let (input, target) = preceded(ws_and_notes, specialization_targets).parse(input)?;
+    let (input, target) = preceded(ws_and_notes, |input| {
+        specialization_targets_with(input, segments)
+    })
+    .parse(input)?;
     let (input, value) = if takes_value {
         opt(preceded(
             preceded(ws_and_notes, tag(&b"="[..])),
@@ -581,10 +751,19 @@ fn subsetting_clause(
 
 /// Redefinitions: `:>>` / `redefines` target.
 pub(crate) fn redefinition(input: Input<'_>) -> IResult<Input<'_>, Node<SubsettingRelationship>> {
+    redefinition_with(input, TargetSegments::Any)
+}
+
+fn redefinition_with(
+    input: Input<'_>,
+    segments: TargetSegments,
+) -> IResult<Input<'_>, Node<SubsettingRelationship>> {
     let before = input;
     let (input, (spelling, target)) = (
         preceded(ws_and_notes, crate::parser::lex::spelled_redefine_operator),
-        preceded(ws_and_notes, specialization_targets),
+        preceded(ws_and_notes, |input| {
+            specialization_targets_with(input, segments)
+        }),
     )
         .parse(input)?;
     let span = span_from_to(before, input);
@@ -625,10 +804,17 @@ pub(crate) fn prefix_redefinition_target(
 pub(crate) fn reference_subsetting(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<SingleTargetSubsetting>> {
+    reference_subsetting_with(input, TargetSegments::Any)
+}
+
+fn reference_subsetting_with(
+    input: Input<'_>,
+    segments: TargetSegments,
+) -> IResult<Input<'_>, Node<SingleTargetSubsetting>> {
     let (before, _) = ws_and_notes(input)?;
     let (input, (spelling, target)) = (
         crate::parser::lex::spelled_references_operator,
-        preceded(ws_and_notes, specialization_target),
+        preceded(ws_and_notes, |input| specialization_target(input, segments)),
     )
         .parse(before)?;
     Ok((
@@ -641,10 +827,17 @@ pub(crate) fn reference_subsetting(
 pub(crate) fn cross_subsetting(
     input: Input<'_>,
 ) -> IResult<Input<'_>, Node<SingleTargetSubsetting>> {
+    cross_subsetting_with(input, TargetSegments::Any)
+}
+
+fn cross_subsetting_with(
+    input: Input<'_>,
+    segments: TargetSegments,
+) -> IResult<Input<'_>, Node<SingleTargetSubsetting>> {
     let (before, _) = ws_and_notes(input)?;
     let (input, (spelling, target)) = (
         crate::parser::lex::spelled_crosses_operator,
-        preceded(ws_and_notes, specialization_target),
+        preceded(ws_and_notes, |input| specialization_target(input, segments)),
     )
         .parse(before)?;
     Ok((
@@ -729,7 +922,13 @@ pub(crate) fn merge_into(
 pub(crate) fn specialization_clauses(
     input: Input<'_>,
 ) -> IResult<Input<'_>, SpecializationClauses> {
-    specialization_clauses_with(input, true)
+    specialization_clauses_with(
+        SpecializationClauses::default(),
+        input,
+        ClauseGrammar::Shared {
+            subsetting_takes_value: true,
+        },
+    )
 }
 
 /// [`specialization_clauses`] for a declaration whose `ValuePart` the caller parses itself: a
@@ -737,21 +936,73 @@ pub(crate) fn specialization_clauses(
 pub(crate) fn specialization_clauses_before_value(
     input: Input<'_>,
 ) -> IResult<Input<'_>, SpecializationClauses> {
-    specialization_clauses_with(input, false)
+    specialization_clauses_with(
+        SpecializationClauses::default(),
+        input,
+        ClauseGrammar::Shared {
+            subsetting_takes_value: false,
+        },
+    )
 }
 
+/// The specialization clauses a header admits.
+#[derive(Clone, Copy)]
+enum ClauseGrammar {
+    /// The clauses every shared usage header reads: the SysML `FeatureSpecialization`
+    /// alternatives plus KerML `intersects`, and a `subsets x = value` when the owner does not
+    /// parse its own `ValuePart`. A repeated clause kind merges into the first; see
+    /// [`merge_clause`].
+    Shared { subsetting_takes_value: bool },
+    /// The SysML `Subsettings | References | Crosses | Redefinitions` alternatives of
+    /// `FeatureSpecialization` (BNF 428-429), with no KerML `intersects`, no subsetting value,
+    /// and no unquoted reserved keyword as a target segment. A second `Subsettings` or
+    /// `Redefinitions` clause is left unconsumed: the header has one relationship per kind, and
+    /// merging would lose the second clause's operator spelling and give the relationship a span
+    /// that covers whatever was written between the two clauses.
+    SysmlFeatureSpecialization,
+}
+
+/// Whether a `Subsettings` clause starts here: `:>` that is not `:>>`, or `subsets`.
+fn starts_with_subsets(fragment: &[u8]) -> bool {
+    (fragment.starts_with(b":>") && !fragment.starts_with(b":>>"))
+        || starts_with_keyword(fragment, b"subsets")
+}
+
+/// Whether a `Redefinitions` clause starts here: `:>>` or `redefines`.
+fn starts_with_redefines(fragment: &[u8]) -> bool {
+    fragment.starts_with(b":>>") || starts_with_keyword(fragment, b"redefines")
+}
+
+/// Read specialization clauses into `out`, which may already hold clauses from an earlier
+/// position of the same declaration.
 fn specialization_clauses_with(
+    mut out: SpecializationClauses,
     input: Input<'_>,
-    subsetting_takes_value: bool,
+    grammar: ClauseGrammar,
 ) -> IResult<Input<'_>, SpecializationClauses> {
+    let (subsetting_takes_value, admits_intersects, segments, merges_repeats) = match grammar {
+        ClauseGrammar::Shared {
+            subsetting_takes_value,
+        } => (subsetting_takes_value, true, TargetSegments::Any, true),
+        ClauseGrammar::SysmlFeatureSpecialization => {
+            (false, false, TargetSegments::Unreserved, false)
+        }
+    };
     // Clauses accumulate directly: collecting them first would allocate on a path the grammar
     // re-enters speculatively for every usage and definition header.
-    let mut out = SpecializationClauses::default();
     let mut input = input;
     loop {
         let (after_ws, _) = ws_and_notes(input)?;
+        // Refused before the clause is parsed, so its targets never reach the reference arena.
+        let fragment = after_ws.fragment();
+        if !merges_repeats
+            && ((out.subsets.is_some() && starts_with_subsets(fragment))
+                || (out.redefines.is_some() && starts_with_redefines(fragment)))
+        {
+            return Ok((input, out));
+        }
         if let Ok((rest, (relationship, value))) =
-            subsetting_clause(after_ws, subsetting_takes_value)
+            subsetting_clause(after_ws, subsetting_takes_value, segments)
         {
             match &mut out.subsets {
                 Some((existing, existing_value)) => {
@@ -765,16 +1016,16 @@ fn specialization_clauses_with(
                 slot @ None => *slot = Some((relationship, value)),
             }
             input = rest;
-        } else if let Ok((rest, value)) = redefinition(after_ws) {
+        } else if let Ok((rest, value)) = redefinition_with(after_ws, segments) {
             merge_into(&mut out.redefines, value);
             input = rest;
-        } else if let Ok((rest, value)) = reference_subsetting(after_ws) {
+        } else if let Ok((rest, value)) = reference_subsetting_with(after_ws, segments) {
             out.references.push(value);
             input = rest;
-        } else if let Ok((rest, value)) = cross_subsetting(after_ws) {
+        } else if let Ok((rest, value)) = cross_subsetting_with(after_ws, segments) {
             out.crosses.push(value);
             input = rest;
-        } else if let Ok((rest, value)) = intersecting(after_ws) {
+        } else if let Some(Ok((rest, value))) = admits_intersects.then(|| intersecting(after_ws)) {
             merge_into(&mut out.intersects, value);
             input = rest;
         } else {
@@ -825,7 +1076,7 @@ fn feature_specializations_with(
             out.push(crate::ast::FeatureSpecialization::Typing(relationship));
             input = after_typing;
         } else if let Ok((rest, (relationship, value))) =
-            subsetting_clause(after_ws, subsetting_takes_value)
+            subsetting_clause(after_ws, subsetting_takes_value, TargetSegments::Any)
         {
             out.push(crate::ast::FeatureSpecialization::Subsetting {
                 relationship,
@@ -914,13 +1165,30 @@ pub(crate) fn multiplicity_modifier_slots(
 /// otherwise `ordered ordered` is read as one slot per position and the second spelling is folded
 /// away with no diagnostic, which is the silent drop this parser must not produce.
 pub(crate) fn multiplicity_modifier_slots_after(
+    modifiers: crate::ast::MultiplicityModifiers,
+    input: Input<'_>,
+) -> IResult<Input<'_>, crate::ast::MultiplicityModifiers> {
+    multiplicity_modifier_slots_with(modifiers, input, ModifierSpellings::WithDefaults)
+}
+
+/// Which `MultiplicityPart` keywords a modifier reader recognizes.
+#[derive(Clone, Copy)]
+enum ModifierSpellings {
+    /// `ordered`, `nonunique`, and the explicit default spellings `nonordered` and `unique`.
+    WithDefaults,
+    /// Only the SysML `MultiplicityPart` keywords `ordered` and `nonunique` (BNF 495-496).
+    Sysml,
+}
+
+fn multiplicity_modifier_slots_with(
     mut modifiers: crate::ast::MultiplicityModifiers,
     mut input: Input<'_>,
+    spellings: ModifierSpellings,
 ) -> IResult<Input<'_>, crate::ast::MultiplicityModifiers> {
     // Terminates: every iteration that continues fills one of two slots that is not yet filled.
     loop {
         let (after_ws, _) = ws_and_notes(input)?;
-        let Some((rest, slot, span)) = multiplicity_slot_keyword(after_ws) else {
+        let Some((rest, slot, span)) = multiplicity_slot_keyword(after_ws, spellings) else {
             // Leave the whitespace before a non-modifier token unconsumed, as `preceded` did.
             break;
         };
@@ -941,7 +1209,10 @@ pub(crate) fn multiplicity_modifier_slots_after(
 }
 
 /// Consume one `MultiplicityPart` keyword, returning the slot it fills and its exact span.
-fn multiplicity_slot_keyword(input: Input<'_>) -> Option<(Input<'_>, MultiplicitySlot, Span)> {
+fn multiplicity_slot_keyword(
+    input: Input<'_>,
+    spellings: ModifierSpellings,
+) -> Option<(Input<'_>, MultiplicitySlot, Span)> {
     use crate::ast::{MultiplicityOrdering, MultiplicityUniqueness};
 
     // `nonunique` before `unique` and `nonordered` before `ordered`: the shorter spelling is not a
@@ -967,6 +1238,26 @@ fn multiplicity_slot_keyword(input: Input<'_>) -> Option<(Input<'_>, Multiplicit
     ];
 
     KEYWORDS.iter().find_map(|&(keyword, slot)| {
+        let admitted = match (spellings, slot) {
+            (
+                ModifierSpellings::WithDefaults | ModifierSpellings::Sysml,
+                MultiplicitySlot::Ordering(MultiplicityOrdering::Ordered)
+                | MultiplicitySlot::Uniqueness(MultiplicityUniqueness::Nonunique),
+            ) => true,
+            (
+                ModifierSpellings::WithDefaults,
+                MultiplicitySlot::Ordering(MultiplicityOrdering::Nonordered)
+                | MultiplicitySlot::Uniqueness(MultiplicityUniqueness::Unique),
+            ) => true,
+            (
+                ModifierSpellings::Sysml,
+                MultiplicitySlot::Ordering(MultiplicityOrdering::Nonordered)
+                | MultiplicitySlot::Uniqueness(MultiplicityUniqueness::Unique),
+            ) => false,
+        };
+        if !admitted {
+            return None;
+        }
         let (rest, span) = modifier_keyword(input, keyword)?;
         Some((rest, slot, span))
     })
@@ -1080,6 +1371,79 @@ pub(crate) fn feature_usage_header(input: Input<'_>) -> IResult<Input<'_>, Usage
         .or(leading_multiplicity)
         .or(post_clause_multiplicity);
     header.multiplicity_modifiers = modifiers;
+    Ok((input, header))
+}
+
+/// A supported subset of SysML `FeatureSpecializationPart` (BNF 424-429), for an owner whose
+/// declaration is followed directly by its body:
+///
+/// ```text
+/// FeatureSpecializationPart = FeatureSpecialization+ MultiplicityPart? FeatureSpecialization*
+///                           | MultiplicityPart FeatureSpecialization*
+/// MultiplicityPart = OwnedMultiplicity
+///                  | OwnedMultiplicity? ( 'ordered' 'nonunique'? | 'nonunique' 'ordered'? )
+/// ```
+///
+/// Specializations are read in any order around at most one `MultiplicityPart`, whose `ordered`
+/// and `nonunique` keywords must directly follow its multiplicity or stand in its place. The
+/// multiplicity is [`sysml_multiplicity_range`], the clauses are those of
+/// [`ClauseGrammar::SysmlFeatureSpecialization`] and the typing is [`sysml_optional_typings`].
+/// A comma list within one clause is read; each `References` and `Crosses` clause is its own
+/// single-target relationship.
+///
+/// Anything else is left unconsumed, so the owner fails at that token and its scope's member
+/// recovery keeps the member by source span. That includes malformed syntax (`[1 2]`, `[1 + 2]`,
+/// `:>> x = 1`, `intersects x`, a second `MultiplicityPart`, `unique`) and legal forms this
+/// header has no slot for: a second `Subsettings` or `Redefinitions` clause, adjacent or
+/// separated (`:> a subsets b`, `:> a [1] :> b`), a second typing clause (`: A : B`,
+/// `: A [1] : B`), a conjugated typing target after the first (`: T, ~P`) and a dotted typing
+/// target (`: a.b`).
+pub(crate) fn sysml_feature_specialization_part(
+    input: Input<'_>,
+) -> IResult<Input<'_>, UsageHeader> {
+    let mut input = input;
+    let mut clauses = SpecializationClauses::default();
+    let mut typing = None;
+    let mut multiplicity_part = None;
+    let grammar = ClauseGrammar::SysmlFeatureSpecialization;
+    // Terminates: every iteration that continues consumes a multiplicity part, a clause or a
+    // typing, and the first and last can each be read only once.
+    loop {
+        if multiplicity_part.is_none() {
+            let (rest, multiplicity) = opt(sysml_multiplicity_range).parse(input)?;
+            let (rest, modifiers) = multiplicity_modifier_slots_with(
+                crate::ast::MultiplicityModifiers::default(),
+                rest,
+                ModifierSpellings::Sysml,
+            )?;
+            if multiplicity.is_some() || modifiers.is_authored() {
+                multiplicity_part = Some((multiplicity, modifiers));
+                input = rest;
+                continue;
+            }
+        }
+        let before_clauses = input.location_offset();
+        let (rest, read) = specialization_clauses_with(clauses, input, grammar)?;
+        clauses = read;
+        let read_clause = rest.location_offset() != before_clauses;
+        input = rest;
+        if typing.is_none() {
+            let (rest, read_typing) = sysml_optional_typings(input)?;
+            if read_typing.is_some() {
+                typing = read_typing;
+                input = rest;
+                continue;
+            }
+        }
+        if !read_clause {
+            break;
+        }
+    }
+    let mut header = merge_usage_header(clauses, SpecializationClauses::default(), typing);
+    if let Some((multiplicity, modifiers)) = multiplicity_part {
+        header.multiplicity = multiplicity;
+        header.multiplicity_modifiers = modifiers;
+    }
     Ok((input, header))
 }
 

@@ -3,11 +3,10 @@
 use crate::ast::{
     ActionBodyParameter, ActionDef, ActionDefBody, ActionDefBodyElement, ActionNodePrefix,
     ActionNodeUsageDeclaration, ActionUsage, ActionUsageBody, ActionUsageBodyElement, AssignStmt,
-    ControlNodeDeclaration, DecisionStmt, FirstMergeBody, FirstMergeBodyElement, FirstStmt,
-    ForLoop, ForLoopInParameter, ForVariableDeclaration, ForkStmt, GuardedSuccession,
-    GuardedSuccessionDeclaration, IfStmt, InOut, InOutDecl, JoinStmt, LoopStmt, MergeStmt,
-    Multiplicity, Node, ParseErrorNode, TerminateStmt, ThenAction, ThenTarget, UntilParameter,
-    WhileStmt,
+    DecisionStmt, FirstMergeBody, FirstMergeBodyElement, FirstStmt, ForLoop, ForLoopInParameter,
+    ForVariableDeclaration, ForkStmt, GuardedSuccession, GuardedSuccessionDeclaration, IfStmt,
+    InOut, InOutDecl, JoinStmt, LoopStmt, MergeStmt, Multiplicity, Node, ParseErrorNode,
+    TerminateStmt, ThenAction, ThenTarget, UntilParameter, UsageDeclaration, WhileStmt,
 };
 use crate::parser::body::{
     parse_structured_brace_members, semicolon_or_structured_definition_body,
@@ -1494,17 +1493,40 @@ fn first_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<FirstStmt>> {
     ))
 }
 
-/// `UsageDeclaration` after a control keyword. The pinned BNF spells it without `?`, but both
-/// `Identification` fields are optional, making the declaration zero-width; the Pilot grammar
-/// makes that optionality explicit. The body remains mandatory.
-fn control_node_declaration(input: Input<'_>) -> IResult<Input<'_>, ControlNodeDeclaration> {
-    map(opt(preceded(ws1, path_expression)), |declaration| {
-        declaration.map_or(
-            ControlNodeDeclaration::Anonymous,
-            ControlNodeDeclaration::Named,
-        )
-    })
-    .parse(input)
+/// `ControlNodePrefix '<kw>' UsageDeclaration ActionBody` (SysML BNF 980-998), with
+/// `UsageDeclaration = Identification FeatureSpecializationPart?` (BNF 308). The pinned BNF
+/// spells the declaration without `?`, but every slot of it is optional; the Pilot grammar makes
+/// that explicit. A control node whose keyword is followed directly by its body therefore has no
+/// declaration, and an authored one is the shared typed declaration, never a reference path:
+/// `decide A::d;` is not a declaration and leaves the body parser to reject `::`.
+///
+/// Parses the control `keyword` on a token boundary (`decided;` is not `decide d;`) and then the
+/// declaration. The optional long name stops before any unquoted reserved keyword, which includes
+/// every SysML `FeatureSpecialization` and `MultiplicityPart` keyword, so `decide redefines x;`
+/// redefines `x` instead of declaring a node named `redefines`, and `decide fork;` does not name
+/// the node `fork`; a quoted `'redefines'` is a name. `typed` is not reserved: SysML spells typing
+/// only `:` or `defined by` (BNF 28), so `decide typed;` names the node `typed`. The
+/// specialization part is the supported subset described at
+/// [`crate::parser::usage::sysml_feature_specialization_part`]; the control productions continue
+/// with `ActionBody`, not a `ValuePart`, so whatever that subset leaves unconsumed is left for
+/// the enclosing body's member recovery.
+fn control_node_declaration<'a>(
+    input: Input<'a>,
+    keyword: &'static [u8],
+) -> IResult<Input<'a>, Option<Node<UsageDeclaration>>> {
+    if !starts_with_keyword(input.fragment(), keyword) {
+        return Err(nom::Err::Error(nom::error::Error::new(
+            input,
+            nom::error::ErrorKind::Tag,
+        )));
+    }
+    let (input, _) = tag(keyword).parse(input)?;
+    let (rest, _) = ws_and_notes(input)?;
+    if matches!(rest.fragment().first(), Some(b';' | b'{') | None) {
+        return Ok((input, None));
+    }
+    let (rest, declaration) = crate::parser::usage::sysml_usage_declaration(rest)?;
+    Ok((rest, Some(declaration)))
 }
 
 /// Merge stmt: `merge` declaration action-body.
@@ -1525,8 +1547,7 @@ fn merge_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<MergeStmt>> {
     let (input, _) = ws_and_notes(input)?;
     let (input, (visibility_span, visibility)) = crate::parser::lex::visibility_prefix(input)?;
     let (input, prefix) = crate::parser::occurrence_prefix::control_node_prefix(input)?;
-    let (input, _) = tag(&b"merge"[..]).parse(input)?;
-    let (input, declaration) = control_node_declaration(input)?;
+    let (input, declaration) = control_node_declaration(input, b"merge")?;
     let (input, body) = first_merge_body(input)?;
     Ok((
         input,
@@ -1561,8 +1582,7 @@ fn decision_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<DecisionStmt
     let (input, _) = ws_and_notes(input)?;
     let (input, (visibility_span, visibility)) = crate::parser::lex::visibility_prefix(input)?;
     let (input, prefix) = crate::parser::occurrence_prefix::control_node_prefix(input)?;
-    let (input, _) = tag(&b"decide"[..]).parse(input)?;
-    let (input, declaration) = control_node_declaration(input)?;
+    let (input, declaration) = control_node_declaration(input, b"decide")?;
     let (input, body) = first_merge_body(input)?;
     Ok((
         input,
@@ -1597,8 +1617,7 @@ fn join_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<JoinStmt>> {
     let (input, _) = ws_and_notes(input)?;
     let (input, (visibility_span, visibility)) = crate::parser::lex::visibility_prefix(input)?;
     let (input, prefix) = crate::parser::occurrence_prefix::control_node_prefix(input)?;
-    let (input, _) = tag(&b"join"[..]).parse(input)?;
-    let (input, declaration) = control_node_declaration(input)?;
+    let (input, declaration) = control_node_declaration(input, b"join")?;
     let (input, body) = first_merge_body(input)?;
     Ok((
         input,
@@ -1633,8 +1652,7 @@ fn fork_stmt_inner(input: Input<'_>) -> IResult<Input<'_>, Node<ForkStmt>> {
     let (input, _) = ws_and_notes(input)?;
     let (input, (visibility_span, visibility)) = crate::parser::lex::visibility_prefix(input)?;
     let (input, prefix) = crate::parser::occurrence_prefix::control_node_prefix(input)?;
-    let (input, _) = tag(&b"fork"[..]).parse(input)?;
-    let (input, declaration) = control_node_declaration(input)?;
+    let (input, declaration) = control_node_declaration(input, b"fork")?;
     let (input, body) = first_merge_body(input)?;
     Ok((
         input,
@@ -3520,5 +3538,18 @@ mod membership_tests {
                 .target,
         );
         assert_eq!(subsets, "actions, enactedPerformances");
+    }
+}
+
+#[cfg(test)]
+mod control_node_declaration_tests {
+    use super::*;
+
+    /// The member-start lookahead already refuses `decided`, so only the production itself can
+    /// show that the keyword ends on a token boundary.
+    #[test]
+    fn control_keyword_ends_on_a_token_boundary() {
+        let refused = crate::parser::span::test_input("decided;");
+        assert!(control_node_declaration(refused, b"decide").is_err());
     }
 }

@@ -2315,15 +2315,11 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
 
     fn write_control_node_declaration(
         &mut self,
-        declaration: &super::ControlNodeDeclaration,
+        declaration: Option<&Node<super::UsageDeclaration>>,
     ) -> io::Result<()> {
         match declaration {
-            super::ControlNodeDeclaration::Anonymous => self.writer.write_str("anonymous"),
-            super::ControlNodeDeclaration::Named(name) => {
-                self.writer.write_str("(named ")?;
-                self.write_expression(name)?;
-                self.writer.write_char(')')
-            }
+            None => self.writer.write_str("none"),
+            Some(declaration) => self.write_usage_declaration(&declaration.value),
         }
     }
 
@@ -2332,7 +2328,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         keyword: &str,
         membership: &super::Membership,
         prefix: &super::ControlNodePrefix,
-        declaration: &super::ControlNodeDeclaration,
+        declaration: Option<&Node<super::UsageDeclaration>>,
         body: &FirstMergeBody,
     ) -> io::Result<()> {
         self.writer.write_char('(')?;
@@ -2363,7 +2359,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                     "merge",
                     &merge.value.membership,
                     &merge.value.prefix,
-                    &merge.value.declaration,
+                    merge.value.declaration.as_ref(),
                     &merge.value.body,
                 )?;
                 self.writer.write_char(')')
@@ -2374,7 +2370,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                     "fork",
                     &fork.value.membership,
                     &fork.value.prefix,
-                    &fork.value.declaration,
+                    fork.value.declaration.as_ref(),
                     &fork.value.body,
                 )?;
                 self.writer.write_char(')')
@@ -2385,7 +2381,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                     "decide",
                     &decision.value.membership,
                     &decision.value.prefix,
-                    &decision.value.declaration,
+                    decision.value.declaration.as_ref(),
                     &decision.value.body,
                 )?;
                 self.writer.write_char(')')
@@ -2396,7 +2392,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                     "join",
                     &join.value.membership,
                     &join.value.prefix,
-                    &join.value.declaration,
+                    join.value.declaration.as_ref(),
                     &join.value.body,
                 )?;
                 self.writer.write_char(')')
@@ -3592,28 +3588,28 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 "merge",
                 &merge.value.membership,
                 &merge.value.prefix,
-                &merge.value.declaration,
+                merge.value.declaration.as_ref(),
                 &merge.value.body,
             ),
             ActionDefBodyElement::DecisionStmt(decision) => self.write_control_node(
                 "decide",
                 &decision.value.membership,
                 &decision.value.prefix,
-                &decision.value.declaration,
+                decision.value.declaration.as_ref(),
                 &decision.value.body,
             ),
             ActionDefBodyElement::JoinStmt(join) => self.write_control_node(
                 "join",
                 &join.value.membership,
                 &join.value.prefix,
-                &join.value.declaration,
+                join.value.declaration.as_ref(),
                 &join.value.body,
             ),
             ActionDefBodyElement::ForkStmt(fork) => self.write_control_node(
                 "fork",
                 &fork.value.membership,
                 &fork.value.prefix,
-                &fork.value.declaration,
+                fork.value.declaration.as_ref(),
                 &fork.value.body,
             ),
             ActionDefBodyElement::TerminateStmt(terminate) => {
@@ -4571,7 +4567,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                                 "merge",
                                 &member.value.membership,
                                 &member.value.prefix,
-                                &member.value.declaration,
+                                member.value.declaration.as_ref(),
                                 &member.value.body,
                             )?;
                         }
@@ -4581,7 +4577,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                                 "decide",
                                 &member.value.membership,
                                 &member.value.prefix,
-                                &member.value.declaration,
+                                member.value.declaration.as_ref(),
                                 &member.value.body,
                             )?;
                         }
@@ -4591,7 +4587,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                                 "join",
                                 &member.value.membership,
                                 &member.value.prefix,
-                                &member.value.declaration,
+                                member.value.declaration.as_ref(),
                                 &member.value.body,
                             )?;
                         }
@@ -4601,7 +4597,7 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                                 "fork",
                                 &member.value.membership,
                                 &member.value.prefix,
-                                &member.value.declaration,
+                                member.value.declaration.as_ref(),
                                 &member.value.body,
                             )?;
                         }
