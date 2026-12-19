@@ -1,7 +1,7 @@
 package ExpressionClassificationDemo {
 	view def FilteredView {
 		filter @SysML::PartUsage or @SysML::PortUsage;
-		filter not @SysML::ConnectionUsage;
+		filter not (@SysML::ConnectionUsage);
 		filter @Approval and Approval::approved;
 		filter guardExpr;
 	}

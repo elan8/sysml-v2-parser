@@ -1262,7 +1262,8 @@ pub(crate) enum ReferencePathKind {
 /// name is not a keyword however it is spelled, so `#'part'` is a legitimate reference and `#part`
 /// is not. Used only where a reference or declared name sits directly in front of another
 /// production's keyword -- see [`qualified_reference_without_reserved_names`] and
-/// [`identification_before_unreserved`].
+/// [`identification_before_unreserved`] -- and by the expression parser's validation of an
+/// already-parsed `@@` operand's arena segments.
 pub(crate) fn segment_is_reserved_keyword(input: Input<'_>) -> bool {
     let fragment = input.fragment();
     if fragment.first().is_some_and(|byte| *byte == b'\'') {
@@ -1402,12 +1403,20 @@ pub(crate) fn qualified_reference(input: Input<'_>) -> IResult<Input<'_>, Qualif
 
 /// [`qualified_reference`], refusing any unquoted reserved keyword as a segment.
 ///
-/// For positions where a reference sits immediately in front of another production's keyword:
+/// The pinned `QualifiedName` is `( '$' '::' )? ( NAME '::' )* NAME`, and a reserved keyword is
+/// never a `NAME`, so every position applying this lexer rejects `part` and accepts `'part'`.
+/// It is applied in these positions only; other references keep the permissive lexer (see
+/// `docs/PARSER_TECHNICAL_DEBT.md`):
 ///
-/// - `PrefixMetadataUsage`'s `OwnedFeatureTyping`. An incomplete extension keyword otherwise
-///   swallows the member behind it -- `# part p;` became a metadata reference *named* `part` plus
-///   a separate declaration, and `#Tag:: part p;` a reference `Tag::part`, both with no
-///   diagnostic about the `#` that was never completed.
+/// - `PrefixMetadataUsage`'s `OwnedFeatureTyping`, where a reference sits immediately in front of
+///   another production's kind keyword. An incomplete extension keyword otherwise swallows the
+///   member behind it -- `# part p;` became a metadata reference *named* `part` plus a separate
+///   declaration, and `#Tag:: part p;` a reference `Tag::part`, both with no diagnostic about the
+///   `#` that was never completed.
+/// - The `TypeReferenceMember` of the `@` and `@@` classification tests (`ReferenceTyping`, BNF
+///   1052-1053), for both operand-less `@M` and infix `x @ T` / `x @@ M`. A reserved segment
+///   ends the reference, so SysML `[@part]` and `@Pkg::part` leave the keyword unconsumed and
+///   are recovered, while `[@'part']` and `@Pkg::'part'` stay legal.
 /// - `DependencyDeclaration`'s client and supplier lists, which sit next to `from` and `to`: the
 ///   keyword-less alternative read `dependency from to B;` as the client `from`.
 ///

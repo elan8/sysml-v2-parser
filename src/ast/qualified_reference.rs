@@ -664,6 +664,24 @@ impl QualifiedReferenceArenaBuilder {
             .map(|metadata| metadata.span)
     }
 
+    /// Whether some segment of `id` satisfies `predicate`, tested on each segment's source span in
+    /// authored order without copying the segments; `None` for an identity not in this builder.
+    pub(crate) fn any_segment_span(
+        &self,
+        id: QualifiedReferenceId,
+        mut predicate: impl FnMut(Span) -> bool,
+    ) -> Option<bool> {
+        let metadata = self.arena.references.get(id.index())?;
+        let range = metadata.segments.indices(self.arena.segments.len())?;
+        Some(
+            self.arena
+                .segments
+                .get(range)?
+                .iter()
+                .any(|segment| predicate(segment.source_span)),
+        )
+    }
+
     pub(crate) fn add_reference(
         &mut self,
         is_absolute: bool,
