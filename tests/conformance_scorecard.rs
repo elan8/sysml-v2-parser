@@ -79,7 +79,7 @@ fn find_library_files(dir: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
     Ok(files)
 }
 
-/// The pinned 2026-04 textual BNF intentionally excludes the Pilot grammar's kind-prefixed
+/// The pinned 2026-05 textual BNF intentionally excludes the Pilot grammar's kind-prefixed
 /// `end occurrence` / `end port` usages. Keep those exact upstream library forms as recovery
 /// controls without weakening the L2 gate for any other diagnostic.
 fn is_pinned_policy_recovery(file: &Path, errors: &[ParseError]) -> bool {

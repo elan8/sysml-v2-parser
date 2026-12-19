@@ -1,13 +1,17 @@
 # BNF coverage and structured-AST baseline
 
-Current for **v0.62.0**, AST schema **305**. The authority for production classification is
+Current for the **unreleased** `2026-05` pin baseline, an AST schema above 305, see `PARSE_AST_VERSION` (v0.62.0 shipped the
+`2026-04` pin with AST schema 305). The authority for production classification is
 [`bnf_coverage.map`](bnf_coverage.map), checked against both pinned BNF files identified by
 [`conformance-target`](conformance-target). This document does not maintain a second set of
 per-family status labels.
 
-The map classifies all **350 SysML + 290 KerML = 640** textual productions as `implemented`.
+The map classifies all **351 SysML + 290 KerML = 641** textual productions as `implemented`.
 This is a tested coverage inventory, not a proof of every legal combination or a semantic
-conformance claim. See [the claim layers and corpus limits](CONFORMANCE.md).
+conformance claim. Some forms the pinned grammar makes legal are still rejected or, for `->` with
+a qualified or feature-chain target, silently misparsed; see
+[the known gaps at the current pin](SYSML_V2_COMPLIANCE_GAP.md#known-gaps-at-the-2026-05-pin).
+See [the claim layers and corpus limits](CONFORMANCE.md).
 
 ## Structured declarations and bodies
 

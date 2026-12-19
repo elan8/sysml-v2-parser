@@ -287,19 +287,39 @@ mod serde_tests {
             .expect_err("deserialization must reject the typed provenance corruption");
     }
 
-    #[test]
-    fn malformed_name_cannot_be_serialized_as_a_successful_name() {
-        struct HideInvalidName;
-        impl VisitorMut for HideInvalidName {
-            fn visit_declaration_name(&mut self, name: &mut DeclarationName) {
-                if name.state == crate::ast::DeclarationNameState::ReservedKeyword {
-                    name.state = crate::ast::DeclarationNameState::Parsed;
-                }
+    struct HideInvalidName;
+    impl VisitorMut for HideInvalidName {
+        fn visit_declaration_name(&mut self, name: &mut DeclarationName) {
+            if name.state == crate::ast::DeclarationNameState::ReservedKeyword {
+                name.state = crate::ast::DeclarationNameState::Parsed;
             }
         }
+    }
+
+    #[test]
+    fn malformed_name_cannot_be_serialized_as_a_successful_name() {
         assert_typed_corruption_is_rejected("package P { part def port; }", |document| {
             HideInvalidName.visit_root_namespace(&mut document.root);
         });
+    }
+
+    /// Simulates the name state a 2026-04 producer recorded for SysML `new` (`Parsed`) inside a
+    /// current-version envelope. Validation checks name states against the current build's
+    /// keyword table, so the stale state is rejected.
+    #[test]
+    fn current_envelope_rejects_stale_sysml_new_name_state() {
+        let mut document = crate::parse_for_editor("package P { part new; }").document;
+        HideInvalidName.visit_root_namespace(&mut document.root);
+        let encoded = serialize_unvalidated_wire(&document);
+
+        let error = serde_json::from_value::<ParsedDocument>(encoded)
+            .expect_err("a stale `new` name state must be rejected");
+        assert!(
+            error
+                .to_string()
+                .contains("declaration name state disagrees with the document name language"),
+            "unexpected error: {error}"
+        );
     }
 
     struct CorruptRecoveryDiagnostic(Span);

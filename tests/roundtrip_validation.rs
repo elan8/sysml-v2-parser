@@ -168,7 +168,7 @@ const EXAMPLES_ROUNDTRIP_PASS: &[&str] = &[
     "Simple Tests/CommentTest.sysml",
     "Simple Tests/ConnectionTest.sysml",
     // ConjugationTest is intentionally not a required pass: its `end port` connection/interface
-    // members are accepted by the sibling Pilot grammar but not by the pinned 2026-04 textual BNF.
+    // members are accepted by the sibling Pilot grammar but not by the pinned 2026-05 textual BNF.
     // The parser retains those members as exact recovery nodes instead of silently dropping the
     // kind keyword; see `spec42/sysml/examples/conjugation_test.md`.
     "Simple Tests/DefaultValueTest.sysml",

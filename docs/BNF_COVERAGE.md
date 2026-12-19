@@ -27,5 +27,5 @@ The test fails when a BNF production is not covered by the map, when two equally
 Additional gate tests (see `tests/bnf_compliance.rs`):
 
 - `coverage_map_rules_use_no_partial_status` — every map rule must be `implemented` (no `partial` rows).
-- `all_textual_bnf_productions_are_implemented` — all 640 SysML/KerML productions resolve to `implemented`.
+- `all_textual_bnf_productions_are_implemented` — all 641 SysML/KerML productions resolve to `implemented`.
 - `implemented_wildcard_patterns_do_not_target_opaque_body_helper_families` — wildcard `Flow*` / `Allocation*` / `Metadata*` rules must not claim `implemented` while bodies are opaque.
