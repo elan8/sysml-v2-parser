@@ -712,6 +712,13 @@ fn emit_attribute_body_element(
         AttributeBodyElement::OccurrenceUsage(o) => {
             super::behavior::emit_occurrence_usage(w, path, &o.value)
         }
+        AttributeBodyElement::RequirementUsage(r) => {
+            super::requirement::emit_requirement_usage(w, path, &r.value)
+        }
+        AttributeBodyElement::ConcernUsage(c) => {
+            super::requirement::emit_concern_usage(w, path, &c.value)
+        }
+        AttributeBodyElement::Satisfy(s) => super::requirement::emit_satisfy(w, path, &s.value),
         AttributeBodyElement::SuccessionUsage(s) => {
             super::behavior::emit_succession_usage(w, path, &s.value)
         }

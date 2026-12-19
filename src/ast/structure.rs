@@ -452,6 +452,14 @@ pub enum AttributeBodyElement {
     /// `ref` / `ref part` / `ref :>> …` members in attribute / item bodies (validation `15_11`,
     /// `15_19`, `17a`, `17b`).
     RefDecl(Node<RefDecl>),
+    /// `requirement` usage in an item / attribute body: `DefinitionBody` admits it whatever the
+    /// definition kind (`item def Mission { requirement r : R; }`).
+    RequirementUsage(Node<RequirementUsage>),
+    /// `concern` usage in an item / attribute body; a `ConcernUsage` is a `RequirementUsage`.
+    ConcernUsage(Node<crate::ast::requirement::ConcernUsage>),
+    /// `satisfy` in an item / attribute body (`SatisfyRequirementUsage`), which refers to the
+    /// requirement usages the same body declares.
+    Satisfy(Box<Node<SatisfyRequirementUsage>>),
     /// Nested `part` usage inside an item / attribute body (validation `3e`, `14c`).
     PartUsage(Box<Node<PartUsage>>),
     /// Nested `item` usage inside an item / attribute body, e.g. `item picture : Picture;`
@@ -2137,6 +2145,11 @@ pub enum OccurrenceBodyElement {
     /// Port usage, e.g. the `end port supplierPort : FuelOutPort;` ends of a flow definition
     /// (training `13. Flows/Flow Definition Example.sysml`).
     PortUsage(Box<Node<PortUsage>>),
+    /// `requirement` usage. `DefinitionBody` admits it through `NonOccurrenceUsageElement`
+    /// whatever the definition kind, so `occurrence def Mission { requirement r : R; }` is legal.
+    RequirementUsage(Node<RequirementUsage>),
+    /// `concern` usage: `ConcernUsage` is a `RequirementUsage`, admitted the same way.
+    ConcernUsage(Node<crate::ast::requirement::ConcernUsage>),
 }
 
 /// Standalone succession usage directly in a definition/occurrence body (distinct from the
