@@ -1057,6 +1057,23 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                             } else {
                                 self.writer.write_str("none")?;
                             }
+                            self.writer.write_str(") (multiplicity ")?;
+                            self.write_multiplicity_clause(frame.value.multiplicity.as_ref())?;
+                            self.writer.write_str(") ")?;
+                            self.write_optional_subsetting(
+                                "subsets",
+                                frame.value.subsets.as_ref(),
+                            )?;
+                            self.writer.write_char(' ')?;
+                            self.write_optional_subsetting(
+                                "redefines",
+                                frame.value.redefines.as_ref(),
+                            )?;
+                            self.writer.write_str(" (value ")?;
+                            match &frame.value.value {
+                                Some(value) => self.write_feature_value(&value.value)?,
+                                None => self.writer.write_str("none")?,
+                            }
                             self.writer.write_str(") ")?;
                             self.write_requirement_body(&frame.value.body)?;
                             self.writer.write_char(')')?;
@@ -5106,6 +5123,18 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
                 self.write_item_prefix(first)?;
                 self.write_occurrence(&member.value)?;
             }
+            super::AttributeBodyElement::RequirementUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_requirement_usage(&usage.value)?;
+            }
+            super::AttributeBodyElement::ConcernUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_concern_usage(&usage.value)?;
+            }
+            super::AttributeBodyElement::Satisfy(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_satisfy_requirement_usage(&usage.value)?;
+            }
             super::AttributeBodyElement::SuccessionUsage(member) => {
                 self.write_succession_usage(first, &member.value)?;
             }
@@ -6312,6 +6341,14 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
             super::OccurrenceBodyElement::Satisfy(usage) => {
                 self.write_item_prefix(first)?;
                 self.write_satisfy_requirement_usage(&usage.value)
+            }
+            super::OccurrenceBodyElement::RequirementUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_requirement_usage(&usage.value)
+            }
+            super::OccurrenceBodyElement::ConcernUsage(usage) => {
+                self.write_item_prefix(first)?;
+                self.write_concern_usage(&usage.value)
             }
             super::OccurrenceBodyElement::PortUsage(usage) => {
                 self.write_port_usage_member(first, &usage.value)

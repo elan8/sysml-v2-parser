@@ -1936,6 +1936,12 @@ pub(crate) fn emit_occurrence_body_element(
         crate::ast::OccurrenceBodyElement::Satisfy(s) => {
             super::requirement::emit_satisfy(w, path, &s.value)
         }
+        crate::ast::OccurrenceBodyElement::RequirementUsage(r) => {
+            super::requirement::emit_requirement_usage(w, path, &r.value)
+        }
+        crate::ast::OccurrenceBodyElement::ConcernUsage(c) => {
+            super::requirement::emit_concern_usage(w, path, &c.value)
+        }
         crate::ast::OccurrenceBodyElement::PortUsage(p) => {
             crate::emit::structure::emit_port_usage(w, path, &p.value)
         }
