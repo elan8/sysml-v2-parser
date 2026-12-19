@@ -7,6 +7,69 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-19
+
+This release updates the serialized AST from version **305 to 310** and moves the grammar pin
+from the `2026-04` to the `2026-05` SysML v2 release. Schemas 306 to 309 were intermediate
+development versions; 310 is the released schema to target. It adds the `@` and `@@`
+classification tests, gives control nodes a full usage declaration, accepts `dependency` members
+in many more bodies, and accepts requirement, concern and `satisfy` members in `occurrence def`
+and `item def` bodies. Several of these change the AST, and `new` becomes a reserved SysML word.
+See the [migration guide](docs/MIGRATION_0_63.md) before updating consumers or reusing cached
+documents.
+
+### Added
+
+- Parse, emit and project the infix classification test `x @ T` and the metaclassification test
+  `x @@ M`, with KerML operator precedence, in expressions, constraint bodies and
+  `select`/`forAll` operands. Deserialization checks the operator text and operand order.
+- Accept `requirement` and `concern` usages in `occurrence def` bodies, and `requirement`,
+  `concern` and `satisfy` members in the body shared by `item def`, `attribute def` and KerML
+  classifiers (elan8/spec42#626).
+- Accept `dependency` members in part and reference usage, item, port, attribute, occurrence,
+  connection, interface, allocation, flow, state, calculation, constraint, case, analysis,
+  verification, use case, rendering and metadata bodies, in the bodies of result declarations,
+  enumeration usages, individual definitions and default reference usages, and in KerML type
+  bodies.
+- Accept a short name, multiplicity and the supported `FeatureSpecializationPart` subset on
+  `merge`, `decide`, `join` and `fork`.
+
+### Changed
+
+- **Breaking:** the grammar pin is the SysML v2 `2026-05` release. `new` is a reserved SysML
+  keyword: an unquoted `new` declaration or short name reports a reserved-name diagnostic, and
+  `#new` and `#Q::new` no longer form a metadata prefix. A constructor expression `new T()` and
+  a quoted `'new'` name are unaffected.
+- **Breaking:** `Expression::Classification` is removed. An operand-less `@M` is
+  `Expression::TypeCheck { kind: TypeCheckKind::At, operand: None, .. }` and `x @ T` is the same
+  node with an operand. `TypeCheckKind` gains `At`, `Expression` gains
+  `MetaClassification { operand, metaclass }`, and `is_classification()` and `is_type_check()`
+  both match every `@` form.
+- **Breaking:** `MergeStmt`, `DecisionStmt`, `JoinStmt` and `ForkStmt` carry
+  `declaration: Option<Node<UsageDeclaration>>`; `ControlNodeDeclaration` is removed. Control
+  node names no longer create reference-arena entries.
+- **Breaking:** `UseCaseDefBodyElement`, `PartUsageBodyElement`, `AttributeBodyElement`,
+  `PortDefBodyElement`, `PortBodyElement`, `InterfaceDefBodyElement`,
+  `InterfaceUsageBodyElement`, `ConnectionDefBodyElement`, `OccurrenceBodyElement`,
+  `StateDefBodyElement`, `ConstraintDefBodyElement`, `CalcDefBodyElement`,
+  `RenderingDefBodyElement` and `RenderingUsageBodyElement` gain a `Dependency` variant.
+- **Breaking:** `OccurrenceBodyElement` gains `RequirementUsage` and `ConcernUsage`, and
+  `AttributeBodyElement` gains `RequirementUsage`, `ConcernUsage` and `Satisfy`.
+- SysML `@` forms that Pilot rejects are recovered as malformed: `[@part]`, `@Pkg::part`, `@A.b`,
+  `@A()`, `Pkg::part @ A`, `n1 + @A` and `not @T`. Quote the name (`[@'part']`) or parenthesize
+  (`not (@T)`, `(@A).b`).
+- SysML relationship bodies reject KerML-only `feature` members, and dependency client and
+  supplier lists reject unquoted reserved keywords. Control nodes reject qualified names such as
+  `decide A::d;`, malformed multiplicity bounds and repeated specialization clauses.
+- The semantic snapshot projection shows dependency identification, framed concern multiplicity,
+  subsets, redefines and value, and more member bodies. It also drops a stray closing parenthesis
+  from the flow, collection-operator-body and guarded-succession projections, so consumers that
+  parse the S-expression must read the corrected shape.
+
+### Fixed
+
+- Update `serde_json` to 1.0.157 for RUSTSEC-2026-0650 and two more advisories.
+
 ## [0.62.0] - 2026-11-30
 
 This release updates the serialized AST from version **295 to 305**. It completes the
