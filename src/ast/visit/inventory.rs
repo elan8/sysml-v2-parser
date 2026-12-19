@@ -3047,6 +3047,15 @@ macro_rules! ast_traversal {
                 AttributeBodyElement::OccurrenceUsage(field_0) => {
                     visitor.visit_occurrence_usage(&$($mutability)? **field_0);
                 }
+                AttributeBodyElement::RequirementUsage(field_0) => {
+                    visitor.visit_requirement_usage(field_0);
+                }
+                AttributeBodyElement::ConcernUsage(field_0) => {
+                    visitor.visit_concern_usage(field_0);
+                }
+                AttributeBodyElement::Satisfy(field_0) => {
+                    visitor.visit_satisfy_requirement_usage(&$($mutability)? **field_0);
+                }
                 AttributeBodyElement::SuccessionUsage(field_0) => {
                     visitor.visit_succession_usage(field_0);
                 }
@@ -4802,6 +4811,12 @@ macro_rules! ast_traversal {
                 }
                 OccurrenceBodyElement::Satisfy(field_0) => {
                     visitor.visit_satisfy_requirement_usage(&$($mutability)? **field_0);
+                }
+                OccurrenceBodyElement::RequirementUsage(field_0) => {
+                    visitor.visit_requirement_usage(field_0);
+                }
+                OccurrenceBodyElement::ConcernUsage(field_0) => {
+                    visitor.visit_concern_usage(field_0);
                 }
                 OccurrenceBodyElement::Allocate(field_0) => {
                     visitor.visit_allocate(field_0);
