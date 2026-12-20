@@ -1,6 +1,6 @@
 # SysML v2 parser status and remaining limits
 
-Current for the `2026-05` pin of v0.63.0, AST schema 310 (v0.62.0 shipped the
+Current for the `2026-05` pin of v0.63.1, AST schema 311 (v0.62.0 shipped the
 `2026-04` pin with AST schema 305). Use [CONFORMANCE.md](CONFORMANCE.md) for the
 precise claim layers and [the migration guide](MIGRATION_0_63.md) for consumer changes.
 

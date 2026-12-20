@@ -7,10 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.1] - 2026-12-20
+
+This patch release updates the serialized AST from version **310 to 311**. It accepts a form that
+`part` and `action` usages already allowed, and changes nothing else. Reparse cached documents.
+
 ### Fixed
 
 - Accept a state usage without a name whose specialization stands in for it (`state :>> logic { … }`, `state redefines logic`, `state :> logic;`), as `part` and `action` usages already do, instead of recovering it as malformed (elan8/spec42#619). The emitter no longer writes a double space before such a clause.
-- **Schema:** `PARSE_AST_VERSION` is now 311, because source that was recovered now parses to a typed `StateUsage`; reparse cached documents.
+- `PARSE_AST_VERSION` is now 311, because source that was recovered now parses to a typed `StateUsage`.
 
 ## [0.63.0] - 2026-12-19
 

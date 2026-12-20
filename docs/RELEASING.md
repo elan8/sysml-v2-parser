@@ -1,6 +1,6 @@
 # Preparing and cutting a parser release
 
-The next prepared release is **v0.63.0**, with **AST schema 310** and **Rust 1.88** as the MSRV.
+The next prepared release is **v0.63.1**, with **AST schema 311** and **Rust 1.88** as the MSRV.
 Land the release-preparation changes on `main` before cutting the tag. Preparing the PR does not
 publish a crate or create a tag.
 
@@ -9,8 +9,8 @@ publish a crate or create a tag.
 1. Check `Cargo.toml`, the root `Cargo.lock` and `tools/parser_oracle/Cargo.lock` agree on the
    crate version. The latter is an independent tool package with a path dependency on the parser.
    Keep the AST schema independent of the crate version; do not bump it for documentation changes.
-2. Run `scripts/changelog-draft.sh v0.62.0` and edit the commit trailers and remaining subjects
-   into the v0.63.0 changelog section, retaining an empty `Unreleased` section. Check the release
+2. Run `scripts/changelog-draft.sh v0.63.0` and edit the commit trailers and remaining subjects
+   into the v0.63.1 changelog section, retaining an empty `Unreleased` section. Check the release
    date at the actual cut. Update README, the migration guide and current conformance/recovery
    documentation. Historical audit plans are context, not a support claim.
 3. Fetch the pinned SysML release with `scripts/fetch-sysml-v2-release.sh` or its PowerShell
@@ -36,7 +36,7 @@ when validating release readiness. Use `cargo package --list` to inspect the arc
 ## Release execution
 
 After the release-preparation PR is merged, a maintainer checks out the intended `main` commit,
-confirms the manifest version is `0.63.0`, and creates and pushes the matching `v0.63.0` tag.
+confirms the manifest version is `0.63.1`, and creates and pushes the matching `v0.63.1` tag.
 Do this as a separate publishing action; do not tag an unmerged preparation branch.
 
 [The release workflow](../.github/workflows/release.yml) runs on `v*` tags. It validates,

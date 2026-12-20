@@ -97,3 +97,11 @@ or keep snapshots of it, must regenerate them.
 rather than yielding a stale tree. Reparse from source. The same source can produce a different
 result at the `2026-05` pin (an unquoted SysML `new` name, `not @T`), so do not relabel old
 envelopes.
+
+## v0.63.1
+
+`PARSE_AST_VERSION` is **311**. A state usage without a name whose specialization stands in for it
+(`state :>> logic { … }`, `state redefines logic`, `state :> logic;`) now parses to a `StateUsage`
+with `name: None` and the specialization in `redefines`, `subsets` or `references`; v0.63.0
+recovered it as a malformed member. No type changed. Reparse cached documents, and read
+`StateUsage::name` as optional where it was assumed present.
