@@ -678,13 +678,22 @@ pub(crate) fn state_usage(input: Input<'_>) -> IResult<Input<'_>, Node<StateUsag
             nom::error::ErrorKind::Tag,
         )));
     }
+    // The `Identification` is optional, so a usage declaration may open directly with a
+    // `FeatureSpecializationPart` -- `state :>> logic { … }` redefines an inherited state without
+    // naming it, as `part :>> body` and `action :>> run` already do. `redefines`, `subsets` and
+    // `references` are reserved words, so they cannot be a name.
+    let starts_specialization = after_gap.fragment().starts_with(b":>")
+        || after_gap.fragment().starts_with(b"::>")
+        || starts_with_keyword(after_gap.fragment(), b"redefines")
+        || starts_with_keyword(after_gap.fragment(), b"subsets")
+        || starts_with_keyword(after_gap.fragment(), b"references");
     let (input, n) = if (after_gap.fragment().starts_with(b":")
         && !after_gap.fragment().starts_with(b":>")
         && !after_gap.fragment().starts_with(b":>>"))
         || after_gap.fragment().starts_with(b";")
         || after_gap.fragment().starts_with(b"{")
         || after_gap.fragment().starts_with(b"[")
-        || (short_name.is_some() && after_gap.fragment().starts_with(b":>"))
+        || starts_specialization
         || starts_with_keyword(after_gap.fragment(), b"parallel")
         || starts_with_keyword(after_gap.fragment(), b"defined")
     {
@@ -1093,6 +1102,53 @@ mod state_body_member_tests {
         assert!(usage.value.redefines.is_some());
         assert!(usage.value.subsets.is_some());
         assert!(usage.value.name.is_none());
+    }
+
+    /// elan8/spec42#619: an unnamed state usage whose specialization stands in for its name, in
+    /// every spelling the grammar admits, as `part` and `action` already accept.
+    #[test]
+    fn state_body_dispatches_an_anonymous_state_redefinition_member() {
+        for text in [
+            "state :>> logic { attribute added : Real = 1; }",
+            "state redefines logic { attribute added : Real = 1; }",
+            "state :> logic { }",
+            "state subsets logic { }",
+            "state ::> logic;",
+            "state references logic;",
+            "state <'S1'> :>> logic { }",
+        ] {
+            let (rest, node) = state_def_body_element(input(text)).unwrap_or_else(|error| {
+                panic!("{text}: {error:?}");
+            });
+            assert!(
+                rest.fragment().is_empty(),
+                "{text}: rest {:?}",
+                rest.fragment()
+            );
+            let StateDefBodyElement::StateUsage(usage) = node.value else {
+                panic!("{text}: expected StateUsage, got {:?}", node.value);
+            };
+            assert!(usage.value.name.is_none(), "{text}");
+            assert!(
+                usage.value.redefines.is_some()
+                    || usage.value.subsets.is_some()
+                    || !usage.value.references.is_empty(),
+                "{text}: the specialization is kept"
+            );
+        }
+    }
+
+    /// A state named `redefinesX` or a keyword-led name must still be a name.
+    #[test]
+    fn a_state_named_like_a_specialization_keyword_prefix_keeps_its_name() {
+        for name in ["redefinesX", "subsetsAll", "referencesList"] {
+            let text = format!("state {name};");
+            let (_, node) = state_def_body_element(input(&text)).expect("named state");
+            let StateDefBodyElement::StateUsage(usage) = node.value else {
+                panic!("{text}: expected StateUsage");
+            };
+            assert!(usage.value.name.is_some(), "{text}");
+        }
     }
 
     /// Spec42 Gap 42: the Systems Library's per-end-multiplicity succession spelling.
