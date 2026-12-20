@@ -1,6 +1,6 @@
 # Parser backlog & roadmap
 
-**v0.63.0 status (2026-12-19):** AST schema 310; permissive declaration fallbacks are
+**v0.63.1 status (2026-12-20):** AST schema 311; permissive declaration fallbacks are
 removed. Current release/API and corpus evidence live in [MIGRATION_0_63.md](MIGRATION_0_63.md),
 [SYSML_V2_COMPLIANCE_GAP.md](SYSML_V2_COMPLIANCE_GAP.md) and [CONFORMANCE.md](CONFORMANCE.md).
 The dated audits and completion notes below are historical design context. Check

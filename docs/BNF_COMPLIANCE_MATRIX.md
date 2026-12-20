@@ -1,6 +1,6 @@
 # BNF coverage and structured-AST baseline
 
-Current for the `2026-05` pin of v0.63.0, AST schema 310 (v0.62.0 shipped the
+Current for the `2026-05` pin of v0.63.1, AST schema 311 (v0.62.0 shipped the
 `2026-04` pin with AST schema 305). The authority for production classification is
 [`bnf_coverage.map`](bnf_coverage.map), checked against both pinned BNF files identified by
 [`conformance-target`](conformance-target). This document does not maintain a second set of
