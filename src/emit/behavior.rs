@@ -963,7 +963,13 @@ pub(crate) fn emit_state_usage(
     if usage.is_individual {
         w.push_str("individual ");
     }
-    w.push_str("state ");
+    w.push_str("state");
+    let named = usage.short_name.is_some() || usage.name.is_some();
+    // Every clause after the keyword opens with its own space, so an anonymous state
+    // (`state :>> logic`) takes none before it.
+    if usage.state_reference.is_some() || named {
+        w.push_str(" ");
+    }
     if let Some(reference) = usage.state_reference {
         w.push_qualified_reference(&format!("{path}/state"), reference)?;
     } else {
