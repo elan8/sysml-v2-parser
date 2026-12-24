@@ -767,6 +767,9 @@ pub(crate) fn emit_return_decl(w: &mut EmitWriter<'_>, ret: &ReturnDecl) -> Resu
         emit_multiplicity(w, &multiplicity.value)?;
     }
     emit_multiplicity_modifiers(w, &ret.multiplicity_modifiers);
+    if let Some(subsets) = &ret.subsets {
+        super::structure::emit_subsetting_clause(w, &subsets.value)?;
+    }
     if let Some(value) = &ret.value {
         emit_feature_value(w, value)?;
     }
