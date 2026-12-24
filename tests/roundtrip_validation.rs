@@ -227,6 +227,7 @@ const EXAMPLES_ROUNDTRIP_PASS: &[&str] = &[
     // and specialization-led keyword-less action body members.
     "Simple Tests/StructuredControlTest.sysml",
     "State Space Representation Examples/CartSample.sysml",
+    "State Space Representation Examples/EVSample.sysml",
     "Variability Examples/VehicleVariabilityModel.sysml",
     // Promoted by the release-corpus body members: actor values, keyword-less and directed
     // usages in connection, occurrence and requirement bodies, and `require`/`assume`

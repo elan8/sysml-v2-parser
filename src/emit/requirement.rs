@@ -62,6 +62,9 @@ pub(crate) fn emit_requirement_usage(
     if let Some(subsets) = &usage.subsets {
         emit_subsetting_clause(w, &subsets.value)?;
     }
+    if let Some(redefines) = &usage.redefines {
+        emit_subsetting_clause(w, &redefines.value)?;
+    }
     super::structure::emit_single_target_subsettings(
         w,
         crate::ast::SubsettingKind::References,

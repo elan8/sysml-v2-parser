@@ -423,6 +423,7 @@ pub(crate) fn parse_requirement_usage_payload_with_abstract(
                 .subsets
                 .map(|(target, _)| target)
                 .or(header.subsets),
+            redefines: post_body_specialization.redefines.or(header.redefines),
             references: crate::parser::usage::append_single_target_subsettings(
                 header.references,
                 post_body_specialization.references,
