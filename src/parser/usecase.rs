@@ -875,9 +875,11 @@ fn starts_case_body_action_member(input: Input<'_>) -> bool {
         b"join",
         b"loop",
         b"merge",
+        b"perform",
         b"send",
         b"state",
         b"terminate",
+        b"view",
         b"while",
     ];
     STARTERS

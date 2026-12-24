@@ -1643,6 +1643,12 @@ fn part_usage_body_element(input: Input<'_>) -> IResult<Input<'_>, Node<PartUsag
             let elem = PartUsageBodyElement::AnalysisCaseUsage(usage);
             return Ok((next, node_from_to(start, next, elem)));
         }
+        // `ViewUsage` owns its `ref` and `#Tag` prefixes too: without this, `ref view v { expose
+        // x; }` was read as a plain reference usage, whose body has no `expose`.
+        if let Ok((next, usage)) = crate::parser::view::view_usage(start) {
+            let elem = PartUsageBodyElement::ViewUsage(usage);
+            return Ok((next, node_from_to(start, next, elem)));
+        }
     }
     let frag = start.fragment();
     let first_30 = frag.get(..30.min(frag.len())).unwrap_or(frag);

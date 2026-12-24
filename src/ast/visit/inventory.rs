@@ -7883,7 +7883,7 @@ macro_rules! ast_traversal {
         pub fn walk_return_decl<V: $Visitor>(visitor: &mut V, node: &$($mutability)? Node<ReturnDecl>) {
             visitor.enter_node(&$($mutability)? node.span);
             visitor.visit_span(&$($mutability)? node.span);
-            let ReturnDecl { kind_keyword, name, short_name, type_name, is_redefine, is_subsetting, multiplicity, multiplicity_modifiers, redefines, value, body } = &$($mutability)? node.value;
+            let ReturnDecl { kind_keyword, name, short_name, type_name, is_redefine, is_subsetting, multiplicity, multiplicity_modifiers, redefines, subsets, value, body } = &$($mutability)? node.value;
             if let Some(inner) = kind_keyword {
                 visitor.visit_return_kind_keyword(inner);
             }
@@ -7901,6 +7901,9 @@ macro_rules! ast_traversal {
             }
             visitor.visit_multiplicity_modifiers(multiplicity_modifiers);
             if let Some(inner) = redefines {
+                visitor.visit_subsetting_relationship(inner);
+            }
+            if let Some(inner) = subsets {
                 visitor.visit_subsetting_relationship(inner);
             }
             if let Some(inner) = value {

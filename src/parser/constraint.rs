@@ -2745,11 +2745,32 @@ fn return_decl_inner(input: Input<'_>) -> IResult<Input<'_>, Node<ReturnDecl>> {
     let (input, _) = ws_and_notes(input)?;
     // The typing is optional on named results: `return result [1..1];`, `return sampling =
     // new SampledFunction(...);` (Domain Libraries `SampledFunctions.sysml`).
+    let subsetting_start = input;
+    let mut leading_subsets: Option<Node<crate::ast::SubsettingRelationship>> = None;
     let (input, is_subsetting, type_name) =
         if input.fragment().starts_with(b":>") && !input.fragment().starts_with(b":>>") {
             let (input, _) = tag(&b":>"[..]).parse(input)?;
             let (input, target) = preceded(ws_and_notes, qualified_reference).parse(input)?;
-            (input, true, Some(target))
+            // `return y :> base : Real = ...;`: a typing after the subsetting. The typing is then
+            // the declaration's `type_name` and the subsetting its own clause; a lone `:> base`
+            // keeps its established shape.
+            let (after_target, _) = ws_and_notes(input)?;
+            if after_target.fragment().starts_with(b":")
+                && !after_target.fragment().starts_with(b":>")
+                && !after_target.fragment().starts_with(b"::")
+            {
+                let (input, _) = tag(&b":"[..]).parse(after_target)?;
+                let (input, typing) = preceded(ws_and_notes, qualified_reference).parse(input)?;
+                let span = crate::parser::span_from_to(subsetting_start, after_target);
+                leading_subsets = Some(crate::parser::usage::subsetting_relationship_node(
+                    vec![target],
+                    crate::ast::SubsettingKind::Subsets,
+                    span,
+                ));
+                (input, false, Some(typing))
+            } else {
+                (input, true, Some(target))
+            }
         } else if input.fragment().starts_with(b":") {
             let (input, _) = tag(&b":"[..]).parse(input)?;
             let (input, target) = preceded(ws_and_notes, qualified_reference).parse(input)?;
@@ -2775,14 +2796,35 @@ fn return_decl_inner(input: Input<'_>) -> IResult<Input<'_>, Node<ReturnDecl>> {
     // values;`, `FeatureReferencingPerformances.kerml`).
     let mut input = input;
     let mut redefines: Option<Node<crate::ast::SubsettingRelationship>> = leading_redefines;
-    while let Ok((rest, clause)) = preceded(ws_and_notes, redefinition).parse(input) {
-        match &mut redefines {
-            None => redefines = Some(clause),
-            Some(existing) => {
-                existing.value.target.extend(clause.value.target);
+    let mut subsets: Option<Node<crate::ast::SubsettingRelationship>> = leading_subsets;
+    // A typing may be followed by a subsetting (`return y : Real :> base = 2 * x;`) and by
+    // redefinitions, in any order.
+    loop {
+        if let Ok((rest, clause)) = preceded(ws_and_notes, redefinition).parse(input) {
+            match &mut redefines {
+                None => redefines = Some(clause),
+                Some(existing) => {
+                    existing.value.target.extend(clause.value.target);
+                }
+            }
+            input = rest;
+            continue;
+        }
+        if type_name.is_some() && !is_subsetting {
+            if let Ok((rest, clause)) =
+                preceded(ws_and_notes, crate::parser::usage::subsetting_before_value).parse(input)
+            {
+                match &mut subsets {
+                    None => subsets = Some(clause),
+                    Some(existing) => {
+                        existing.value.target.extend(clause.value.target);
+                    }
+                }
+                input = rest;
+                continue;
             }
         }
-        input = rest;
+        break;
     }
     // `= expr` / `:= expr` / `default (=|:=)? expr` value clause: `return : Real default
     // NumericalFunctions::sum0(collection, 0.0);` (Kernel Function Library).
@@ -2805,6 +2847,7 @@ fn return_decl_inner(input: Input<'_>) -> IResult<Input<'_>, Node<ReturnDecl>> {
                 multiplicity,
                 multiplicity_modifiers: modifiers,
                 redefines,
+                subsets,
                 value,
                 body,
             },

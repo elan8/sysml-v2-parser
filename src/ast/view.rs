@@ -367,6 +367,10 @@ pub struct ReturnDecl {
     /// (`return resultValues : Anything [*] nonunique redefines result redefines values;`,
     /// Kernel Semantic Library `FeatureReferencingPerformances.kerml`).
     pub redefines: Option<Node<crate::ast::SubsettingRelationship>>,
+    /// The subsetting that accompanies a typing, in either order: `return y : Real :> base = 2 *
+    /// x;` and `return y :> base : Real = 2 * x;`. A lone `return y :> base` is not this: it keeps
+    /// `is_subsetting` and carries its target in `type_name`.
+    pub subsets: Option<Node<crate::ast::SubsettingRelationship>>,
     /// Value clause: `= expr` or `default (=|:=)? expr` (`return : Real default
     /// NumericalFunctions::sum0(collection, 0.0);`, Kernel Function Library
     /// `RealFunctions.kerml`).
