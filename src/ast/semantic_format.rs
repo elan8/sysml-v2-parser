@@ -6612,6 +6612,8 @@ impl<'document, 'labels, 'output, 'writer, W: io::Write + ?Sized>
         self.writer.write_char(' ')?;
         self.write_optional_subsetting("subsets", usage.subsets.as_ref())?;
         self.writer.write_char(' ')?;
+        self.write_optional_subsetting("redefines", usage.redefines.as_ref())?;
+        self.writer.write_char(' ')?;
         self.write_single_target_subsettings("references", &usage.references)?;
         self.writer.write_char(' ')?;
         self.write_requirement_body(&usage.body)?;
