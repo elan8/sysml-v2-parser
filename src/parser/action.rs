@@ -527,7 +527,32 @@ fn in_out_decl_inner(input: Input<'_>) -> IResult<Input<'_>, Node<InOutDecl>> {
         // multi-target form: `in transitionLinkSource[1]: StateAction :>>
         // TransitionAction::transitionLinkSource, StateTransitionPerformance::
         // transitionLinkSource;` (Systems Library `States.sysml`).
-        let (input, redefines) = opt(preceded(ws_and_notes, redefinition)).parse(input)?;
+        //
+        // A subsetting may accompany the typing in the same position and in either order with the
+        // redefinition: `in value : AccelerationValue :> ISQ::acceleration;` (elan8/spec42#698).
+        let mut input = input;
+        let mut subsets = subsets;
+        let mut redefines: Option<Node<crate::ast::SubsettingRelationship>> = None;
+        loop {
+            if redefines.is_none() {
+                if let Ok((rest, clause)) = preceded(ws_and_notes, redefinition).parse(input) {
+                    redefines = Some(clause);
+                    input = rest;
+                    continue;
+                }
+            }
+            if let Ok((rest, clause)) =
+                preceded(ws_and_notes, crate::parser::usage::subsetting_before_value).parse(input)
+            {
+                match &mut subsets {
+                    None => subsets = Some(clause),
+                    Some(existing) => existing.value.target.extend(clause.value.target),
+                }
+                input = rest;
+                continue;
+            }
+            break;
+        }
         // The typing may trail the redefinition target: `in enclosingItem :>> 'frame' :
         // SpatialItem[1];` (Domain Libraries `SpatialItems.sysml`).
         let (input, type_name) = if type_name.is_none() && redefines.is_some() {
