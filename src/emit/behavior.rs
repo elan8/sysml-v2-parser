@@ -41,9 +41,6 @@ pub(crate) fn emit_inout_decl(
     } else if let Some(redefines) = &decl.redefines {
         emit_inout_redefines(w, path, redefines)?;
     }
-    if let Some(subsets) = &decl.subsets {
-        emit_subsetting_clause(w, &subsets.value)?;
-    }
     if let Some(type_name) = decl.type_name {
         w.push_str(" : ");
         w.push_qualified_reference(path, type_name)?;
@@ -52,6 +49,9 @@ pub(crate) fn emit_inout_decl(
         emit_multiplicity(w, &multiplicity.value)?;
     }
     emit_multiplicity_modifiers(w, &decl.multiplicity_modifiers);
+    if let Some(subsets) = &decl.subsets {
+        emit_subsetting_clause(w, &subsets.value)?;
+    }
     if !leading_redefinition {
         if let Some(redefines) = &decl.redefines {
             w.push_char(' ');
